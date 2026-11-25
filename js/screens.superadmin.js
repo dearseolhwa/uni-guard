@@ -90,7 +90,7 @@ const UG_SUPERADMIN = (function () {
     { route: 'reporting', label: 'Reports & Documents', icon: 'file' },
     { route: 'analytics', label: 'Analytics', icon: 'chart' }
   ];
-  const VIEWS = [['overview', 'Overview'], ['accounts', 'Accounts'], ['activity', 'Activity']];
+  const VIEWS = [['overview', 'Overview'], ['accounts', 'Accounts'], ['records', 'Records'], ['activity', 'Activity']];
 
   const ROLE_TEXT = {
     super_admin: 'Super Admin', lgu_ldrrmc: 'LDRRMO', barangay_official: 'Barangay official',
@@ -202,6 +202,8 @@ const UG_SUPERADMIN = (function () {
       edit: null, editNote: '', editOk: false, saving: false, resetting: false,
       actQ: '', actRole: 'all', actEntity: 'all', actAction: 'all', actActor: 'all', actBarangay: 'all',
       actFrom: '', actTo: '', actPage: 1, allOnPage: false, moreOpen: false, refreshing: false,
+      recordKind: 'reports', recordQ: '', recordPage: null,
+      auditBusy: false, auditEnd: false, auditOlderError: '',
       loadError: null
     };
   }
@@ -239,7 +241,7 @@ const UG_SUPERADMIN = (function () {
        audit, SOS and responder data the PWA cache restored. */
     if (Repo.client()) {
       parts.push(
-        Repo.listAudit(500).then(whenCurrent((a) => { s.audit = UG.DATA.audit = a; })),
+        Repo.listAudit(500).then(whenCurrent((a) => { s.audit = UG.DATA.audit = a; st.auditEnd = false; st.auditOlderError = ''; })),
         Repo.listSos().then(whenCurrent((x) => { UG.DATA.sosLog = x; })),
         Repo.listResponders().then(whenCurrent((r) => { s.responders = UG.DATA.responders = r; }))
       );
@@ -508,8 +510,8 @@ const UG_SUPERADMIN = (function () {
   }
 
   /* ================================================================ overview */
-  function statCard(title, icon, tint, a, b, route) {
-    return '<button type="button" class="sa-stat"' + btn('nav', { route: route }) + '>' +
+  function statCard(title, icon, tint, a, b, kind) {
+    return '<button type="button" class="sa-stat"' + btn('sa-record-kind', { kind }) + '>' +
       '<span class="sa-stat-top"><span class="sa-stat-t">' + esc(title) + '</span><span class="sa-stat-go">' + li('arrow', 14) + '</span></span>' +
       '<span class="sa-stat-row"><span class="sa-stat-ico ' + tint + '">' + li(icon, 24) + '</span>' +
         '<span class="sa-stat-pair">' + [a, b].map((x) => '<span class="sa-stat-cell"><span class="sa-stat-l">' + esc(x.label) + '</span><span class="sa-stat-v sa-num">' + x.value + '</span></span>').join('') + '</span>' +
@@ -568,8 +570,8 @@ const UG_SUPERADMIN = (function () {
     const sosOpen = sosLog().filter((s) => s.status !== 'resolved').length;
     const openShelters = (D().centers || []).filter((c) => c.status === 'open').length;
     return '<div class="sa-stats2">' +
-        statCard('Reports this week', 'file', 'sa-tint-orange', { label: 'Filed', value: reportsWeek.length }, { label: 'Still open', value: openReports }, 'incidents') +
-        statCard('SOS calls this week', 'siren', 'sa-tint-gold', { label: 'Received', value: sosWeek }, { label: 'Unhandled', value: sosOpen }, 'sos') +
+        statCard('Reports this week', 'file', 'sa-tint-orange', { label: 'Filed', value: reportsWeek.length }, { label: 'Still open', value: openReports }, 'reports') +
+        statCard('SOS calls this week', 'siren', 'sa-tint-gold', { label: 'Received', value: sosWeek }, { label: 'Still open', value: sosOpen }, 'sos') +
       '</div>' +
       '<div class="sa-stats3">' + [
         { label: 'Resolved this week', value: resolvedWeek, route: 'incidents' },
@@ -781,6 +783,87 @@ const UG_SUPERADMIN = (function () {
       '</div></div>';
   }
 
+  async function loadRecords(more = false) {
+    const state = st, owner = S().session;
+    if (!owner?.superAdmin) return;
+    const previous = state.recordPage;
+    if (more && (!previous?.more || previous.loading)) return;
+    const page = {
+      rows: more ? previous.rows : [], more: !!more, loading: true, error: '',
+      query: more ? previous.query : state.recordQ.trim()
+    };
+    const kind = state.recordKind;
+    state.recordPage = page;
+    render();
+    const current = () => st === state && S().session === owner && state.recordPage === page;
+    try {
+      const next = await Repo.listAdminIncidentRecords(kind, page.query, more ? page.rows.at(-1) : null);
+      if (current()) {
+        page.rows = [...page.rows, ...next.rows];
+        page.more = next.more;
+      }
+    } catch (error) {
+      if (current()) page.error = UG_UTIL.friendlyError(error);
+    } finally {
+      if (current()) { page.loading = false; render(); }
+    }
+  }
+
+  function showRecords(kind) {
+    set({ view: 'records', recordKind: kind === 'sos' ? 'sos' : 'reports', recordQ: '', recordPage: null, menu: null });
+    const main = document.querySelector('.ug-sa .sa-main');
+    if (main) main.scrollTop = 0;
+    loadRecords();
+  }
+
+  function recordsView() {
+    const page = st.recordPage || {};
+    const sos = st.recordKind === 'sos';
+    const rows = (page.rows || []).map((row) => {
+      const title = [row.code, row.title].filter(Boolean).join(' · ');
+      const status = { sent: 'Received', acknowledged: 'Acknowledged', dispatched: 'Dispatched',
+        reported: 'Reported', verified: 'Verified', resolved: 'Resolved', unanswered: 'Unanswered', rejected: 'Rejected' }[row.status] || row.status;
+      return '<button type="button" class="sa-act-row sa-record-row"' + btn(sos ? 'open-sos-detail' : 'open-linked-report', { id: row.id }) + '>' +
+        '<span class="sa-act-ico">' + li(sos ? 'siren' : 'file', 16) + '</span>' +
+        '<span class="sa-act-main"><span class="sa-act-desc">' + esc(title) + '</span>' +
+        '<span class="sa-act-meta">' + esc([row.barangay, status, UG_UTIL.absTime(row.created_at)].filter(Boolean).join(' · ')) + '</span></span>' +
+        li('right', 16) + '</button>';
+    }).join('');
+    return '<section class="sa-pad sa-pt6" aria-labelledby="sa-record-title">' +
+      '<div class="sa-record-toolbar"><h2 id="sa-record-title">Incident records</h2>' +
+        '<div class="sa-presets" aria-label="Record type">' + [['reports', 'Hazard reports'], ['sos', 'SOS records']].map(([kind, label]) =>
+          '<button type="button" class="' + (kind === st.recordKind ? 'is-on' : '') + '" aria-pressed="' + (kind === st.recordKind) + '"' +
+          btn('sa-record-kind', { kind }) + '>' + label + '</button>').join('') + '</div></div>' +
+      '<div class="sa-record-toolbar"><input class="sa-fin" type="search" maxlength="120" data-sa-field="recordQ" placeholder="Search by barangay, type or incident code" value="' +
+        esc(st.recordQ) + '" aria-label="Search incident records">' +
+        '<button type="button" class="sa-refresh"' + btn('sa-record-search') + '>' + li('search', 14) + 'Search</button></div>' +
+      '<div class="sa-card sa-act-list" aria-busy="' + !!page.loading + '">' + rows +
+        (page.loading ? '<p class="sa-empty" role="status">Loading records…</p>' : '') +
+        (page.error ? '<p class="sa-empty" role="alert">' + esc(page.error) + '</p>' : '') +
+        (!rows && !page.loading && !page.error ? '<p class="sa-empty">No records found.</p>' : '') +
+        (page.more && !page.loading ? '<button type="button" class="sa-more sa-more--act"' + btn('sa-record-older') +
+          '>Load older records' + li('down', 14) + '</button>' : '') +
+      '</div></section>';
+  }
+
+  async function loadOlderActivity() {
+    const state = st, owner = S().session;
+    const before = audit().at(-1);
+    if (!owner?.superAdmin || !before || state.auditBusy || state.refreshing) return;
+    set({ auditBusy: true, auditOlderError: '' });
+    try {
+      const older = await Repo.listAudit(500, before);
+      if (st !== state || owner !== S().session) return;
+      const seen = new Set(audit().map((row) => row.id));
+      S().audit = D().audit = [...audit(), ...older.filter((row) => !seen.has(row.id))];
+      state.auditEnd = older.length < 500;
+    } catch (error) {
+      if (st === state && owner === S().session) state.auditOlderError = UG_UTIL.friendlyError(error);
+    } finally {
+      if (st === state && owner === S().session) set({ auditBusy: false });
+    }
+  }
+
   /* ================================================================ activity */
   function activityView() {
     const all = audit();
@@ -815,8 +898,7 @@ const UG_SUPERADMIN = (function () {
 
     return '<div class="sa-pad sa-pt6">' +
       '<div class="sa-act-bar"><p class="sa-act-count">' + (list.length === all.length ? all.length + ' entries' : list.length + ' of ' + all.length + ' entries') +
-        /* audit F-26: the feed and calendar hold the newest 500 entries only */
-        (all.length >= 500 ? ' · newest 500 loaded; older days are not counted' : '') + '</p>' +
+        (all.length >= 500 && !st.auditEnd ? ' loaded' : '') + '</p>' +
         '<div class="sa-act-btns"><button type="button" class="sa-refresh"' + btn('sa-act-refresh') + (st.refreshing ? ' disabled' : '') + '>' + li('refresh', 14, st.refreshing ? 'sa-spin' : '') + 'Refresh</button>' +
           exportMenu('export-activity', 'activity', !list.length, 'Only the entries that match the filters are exported.', true) + '</div></div>' +
       '<div class="sa-card sa-act-filters">' +
@@ -840,10 +922,13 @@ const UG_SUPERADMIN = (function () {
       '</div>' +
       '<p class="sa-act-help">Every change made by an account, newest first. Tap Open to go to the record.</p>' +
       '<div class="sa-card sa-act-list">' + rows +
-        (!list.length ? '<p class="sa-empty">' + (all.length ? 'Nothing matches these filters.' : 'No activity recorded yet.') + '</p>' : '') +
+        (!list.length ? '<p class="sa-empty">' + (all.length ? 'Nothing matches the loaded entries.' : 'No activity recorded yet.') + '</p>' : '') +
         (pageRows.length > SHORT ? '<button type="button" class="sa-more sa-more--act"' + btn('sa-act-all') + ' aria-expanded="' + st.allOnPage + '">' +
           (st.allOnPage ? 'Show fewer' : 'Show all ' + pageRows.length + ' on this page') + li('down', 14, st.allOnPage ? 'sa-rot' : '') + '</button>' : '') +
       '</div>' +
+      (st.auditOlderError ? '<p class="sa-empty" role="alert">' + esc(st.auditOlderError) + '</p>' : '') +
+      (all.length >= 500 && !st.auditEnd ? '<button type="button" class="sa-more sa-more--act"' + btn('sa-act-older') +
+        (st.auditBusy ? ' disabled>Loading activity…' : '>Load older activity') + '</button>' : '') +
       (list.length > PAGE ? '<div class="sa-pager"><span>Page ' + page + ' of ' + pages + ' · ' + list.length + ' entries match</span><span class="sa-pager-b">' +
         '<button type="button"' + btn('sa-act-page', { p: page - 1 }) + (page <= 1 ? ' disabled' : '') + '>Prev</button>' +
         '<button type="button"' + btn('sa-act-page', { p: page + 1 }) + (page >= pages ? ' disabled' : '') + '>Next</button></span></div>' : '') +
@@ -862,7 +947,8 @@ const UG_SUPERADMIN = (function () {
     const counts = roleCounts();
     const total = st.directory ? st.directory.total : users().length;
     const disabledN = st.directory ? st.directory.disabled : users().filter((u) => u.disabled).length;
-    const body = st.view === 'overview' ? overview() : st.view === 'accounts' ? accountsView(counts, total) : activityView();
+    const body = st.view === 'overview' ? overview() : st.view === 'accounts' ? accountsView(counts, total) :
+      st.view === 'records' ? recordsView() : activityView();
     /* a redraw (live data arriving) must not pull the cursor out of a field */
     const ae = document.activeElement;
     const keep = ae && ae.dataset && ae.dataset.saField
@@ -880,9 +966,6 @@ const UG_SUPERADMIN = (function () {
       sidebar(counts, total) +
       '<main class="sa-main ug-scroll">' +
         phoneHeader() +
-        /* the alarm prompt and open SOS get their own padded row above the hero */
-        ((typeof UG_SOS !== 'undefined' && (function (h) { return h ? '<div class="sa-strips">' + h + '</div>' : ''; })(
-          UG_SOS.activeStrip(Object.assign({}, appSt, { session: UG_SCREENS.sess(appSt) })))) || '') +
         hero(total, disabledN) +
         (st.loadError ? '<p class="sa-loaderr">' + esc(st.loadError) + '</p>' : '') +
         body +
@@ -947,6 +1030,7 @@ const UG_SUPERADMIN = (function () {
     if (!st.notif) return '';
     const feed = adminFeed();
     const others = (D().notifications || []).filter((n) => !isSaRow(n));
+    const isIncidentRecord = (n) => n.type === 'sa.report_record' || n.type === 'sa.sos_record';
     const unread = otherUnread();
     const tab = (id, label, n) => '<button type="button" role="tab" class="sa-nt-tab' + (st.notifTab === id ? ' is-on' : '') + '"' + btn('sa-notif-tab', { tab: id }) +
       ' aria-selected="' + (st.notifTab === id) + '">' + esc(label) + (n ? '<em>' + (n > 99 ? '99+' : n) + '</em>' : '') + '</button>';
@@ -959,7 +1043,7 @@ const UG_SUPERADMIN = (function () {
     let body, canMarkAll;
     if (st.notifTab === 'admin') {
       const activity = feed.server
-        ? section('Account activity', feed.rows.slice(0, 40).map((n) => item({
+        ? section('Account activity', feed.rows.filter((n) => !isIncidentRecord(n)).slice(0, 40).map((n) => item({
             icon: SA_ICON[n.icon] || 'bell', tone: n.tone === 'warning' ? 'warn' : '', title: n.title, text: n.body,
             meta: n.time || '', fresh: n.unread, attrs: btn('sa-notif-sa', { id: n.id }) })))
         : section('Account activity · last 14 days', feed.events.map((a) => { const e = ACCOUNT_EVENT[a.action]; return item({
@@ -973,8 +1057,11 @@ const UG_SUPERADMIN = (function () {
         section('System', feed.system.map((c) => item({
           icon: c.label === 'Waiting to send' ? 'refresh' : 'heart', tone: c.state === 'bad' ? 'bad' : 'warn',
           title: c.label + ': ' + c.value, text: c.hint || '', attrs: btn('sa-notif-view', { view: 'overview' }) }))) +
-        activity;
-      body = rows || '<div class="sa-nt-empty">' + li('check', 22) + '<b>You are all caught up</b><span>Change requests, account activity and system problems appear here.</span></div>';
+        section('Incident monitoring', (feed.rows || []).filter(isIncidentRecord).slice(0, 40).map((n) => item({
+          icon: n.sos_id ? 'siren' : 'file', title: n.title, text: n.body, meta: n.time || '',
+          fresh: n.unread, attrs: btn('sa-notif-open', { id: n.id })
+        }))) + activity;
+      body = rows || '<div class="sa-nt-empty">' + li('check', 22) + '<b>You are all caught up</b><span>New incidents, account activity and change requests appear here.</span></div>';
       canMarkAll = feed.server && feed.unread > 0;
     } else {
       body = others.length
@@ -1034,7 +1121,7 @@ const UG_SUPERADMIN = (function () {
   /* ============================================================ bottom nav */
   /* Phones and tablets (no sidebar below 1024px): the same bar as the staff
      console (js/barangay.js phoneNav), the active section rising into a circle
-     that dips into the bar, in the Super Admin's gold. The first three switch
+     that dips into the bar, in the Super Admin's gold. The first four switch
      this screen's view; Operations opens the console. */
   function bottomNav() {
     const ops = SIDE_MENU[0];
@@ -1044,6 +1131,7 @@ const UG_SUPERADMIN = (function () {
     return '<nav class="sa-pbar" aria-label="Super Admin sections"><div class="sa-pbar-in">' +
       slot('Overview', 'home', btn('sa-view', { view: 'overview' }), st.view === 'overview') +
       slot('Accounts', 'users', btn('sa-view', { view: 'accounts' }), st.view === 'accounts') +
+      slot('Records', 'file', btn('sa-view', { view: 'records' }), st.view === 'records') +
       slot('Activity', 'activity', btn('sa-view', { view: 'activity' }), st.view === 'activity') +
       slot(ops.label, ops.icon, btn('nav', { route: ops.route }), false) +
     '</div></nav>';
@@ -1283,7 +1371,12 @@ const UG_SUPERADMIN = (function () {
       const changed = d.view !== st.view;
       set({ view: d.view, menu: null, drawer: false });
       if (changed) { const m = document.querySelector('.ug-sa .sa-main'); if (m) m.scrollTop = 0; }
+      if (d.view === 'records' && !st.recordPage) return loadRecords();
     },
+    'sa-record-kind': (d) => showRecords(d.kind),
+    'sa-record-search': () => loadRecords(),
+    'sa-record-older': () => loadRecords(true),
+    'sa-act-older': () => loadOlderActivity(),
     'sa-role': (d) => showRole(d.role),
     'sa-range': (d) => set({ range: Number(d.n) === 7 ? 7 : 14 }),
     'sa-month': (d) => set({ month: new Date(st.month.getFullYear(), st.month.getMonth() + (Number(d.dir) || 0), 1) }),
@@ -1372,11 +1465,21 @@ const UG_SUPERADMIN = (function () {
         { label: (accounts ? 'account register ' : 'activity log ') + name });
     },
     'sa-act-refresh': async () => {
-      if (st.refreshing) return;
+      if (st.refreshing || st.auditBusy) return;
+      const state = st, owner = S().session;
       set({ refreshing: true });
-      try { const a = await Repo.listAudit(500); S().audit = a; UG.DATA.audit = a; }
-      catch (e) { toast((e && e.message) || 'Could not load the activity log', 'warning'); }
-      set({ refreshing: false });
+      const current = () => st === state && S().session === owner;
+      try {
+        const rows = await Repo.listAudit(500);
+        if (!current()) return;
+        S().audit = UG.DATA.audit = rows;
+        state.auditEnd = false;
+        state.auditOlderError = '';
+      } catch (e) {
+        if (current()) toast((e && e.message) || 'Could not load the activity log', 'warning');
+      } finally {
+        if (current()) set({ refreshing: false });
+      }
     },
     'sa-act-preset': (d) => {
       const days = Number(d.days) || 1;
@@ -1426,6 +1529,7 @@ const UG_SUPERADMIN = (function () {
     if (f === 'editLast' && e) { e.lastName = v; return; }
     if (f === 'editFirst' && e) { e.firstName = v; return; }
     if (f === 'editPhone' && e) { e.phone = v; return; }
+    if (f === 'recordQ') { st.recordQ = v; return; }
     if (!isChange) return;
     if (f === 'newRole' && n) { n.role = v; st.newNote = ''; }
     else if (f === 'newBrgy' && n) n.barangayId = v;
@@ -1456,6 +1560,7 @@ const UG_SUPERADMIN = (function () {
       if (!document.querySelector('.ug-sa')) return;
       const t = ev.target;
       if ((ev.key === 'Enter' || ev.key === ' ') && t && t.matches && t.matches('[data-sa-key]')) { ev.preventDefault(); t.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
+      if (ev.key === 'Enter' && t?.dataset.saField === 'recordQ') { ev.preventDefault(); loadRecords(); return; }
       if (ev.key === 'Enter' && t && t.closest && t.closest('[data-sa-new]') && t.tagName === 'INPUT') { ev.preventDefault(); createAccount(); return; }
       if (ev.key === 'Escape' && !document.querySelector('.ug-modal')) {
         if (st.notif) set({ notif: false });

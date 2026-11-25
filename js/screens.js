@@ -2125,9 +2125,10 @@ const UG_SCREENS = (() => {
 
   /* ---- incident detail (feature 4 + 5) ---- */
   function dIncident(st){
+    const backRoute = isSuperAdminSession(st) && st.incidentBackRoute === 'admin-home' ? 'admin-home' : 'incidents';
     const i = st.openId ? Repo.findReport(st.openId) : U.DATA.incidents[0];
     if (!i) return '<div class="ug-empty"><p>This incident is unavailable.</p><button class="ug-btn"' +
-      A('nav', attr({ route: 'incidents' })) + '>Back to incidents</button></div>';
+      A('nav', attr({ route: backRoute })) + '>Back</button></div>';
     const corr = st.corr[i.id] != null ? st.corr[i.id] : i.corr;
     const status = (corr >= 3 && i.status === 'reported') ? 'verified' : i.status;
     /* escalation badges for the detail header */
@@ -2154,7 +2155,7 @@ const UG_SCREENS = (() => {
     return '<div class="ug-col" style="gap:14px">' +
       '<div class="ug-rowf ug-between ug-wrap" style="gap:12px;align-items:flex-start">' +
         '<div class="ug-rowf ug-gap12" style="gap:12px;align-items:flex-start">' +
-          '<button class="ug-btn ug-btn--ghost ug-btn--icon" aria-label="Back"' + A('nav', attr({ route: 'incidents' })) + '>' +
+          '<button class="ug-btn ug-btn--ghost ug-btn--icon" aria-label="Back"' + A('nav', attr({ route: backRoute })) + '>' +
             '<span style="transform:rotate(180deg);display:flex">' + I('chevron', 16) + '</span></button>' +
           '<div><div class="ug-rowf ug-gap8" style="gap:8px">' + U.sevBadge(i.sev) + U.stageBadge(status) +
             '<span class="ug-badge ug-badge--id">' + esc(i.id) + '</span>' + escBadges + '</div>' +
@@ -2221,13 +2222,13 @@ const UG_SCREENS = (() => {
           (i.is_sos ? '' : '<div class="ug-card"><div class="ug-card-h"><h3>Crowd Corroboration</h3>' +
             U.badge(corr >= 3 ? 'resolved' : 'warning', corr + ' of 3') + '</div>' +
             '<div class="ug-card-b ug-col" style="gap:10px">' + U.corrMeter(corr, i.status) +
-            (!i.mine && !['resolved', 'rejected'].includes(i.status) && !st.corrDone?.[i.uuid || i.id]
+            (!isSuperAdminSession(st) && !i.mine && !['resolved', 'rejected'].includes(i.status) && !st.corrDone?.[i.uuid || i.id]
               ? '<button class="ug-btn ug-btn--sm ug-btn--ghost"' + A('confirm-corr', attr({ id: i.uuid || i.id })) +
                 (st.corrBusy ? ' disabled' : '') + '>' + I('plus', 14) + 'Log Corroboration</button>' : '') + '</div></div>') +
           '<div class="ug-card"><div class="ug-card-h"><h3>Assignment</h3></div><div class="ug-card-b ug-col" style="gap:11px">' +
             [['Barangay scope', i.brgy], ['Assigned units', i.units ? i.units + ' deployed' : 'None Yet'], ['Priority', U.SEV[i.sev].label]]
               .map(x => '<div class="ug-rowf ug-between" style="gap:10px;font-size:12px"><span class="ug-dim">' + esc(x[0]) + '</span><span style="font-weight:600">' + esc(x[1]) + '</span></div>').join('') +
-          (typeof UG_ADMIN !== 'undefined' ? '<div class="ug-hr" style="margin:12px 0"></div>' + UG_ADMIN.assignmentPanel(st, i) : '') +
+          (!isSuperAdminSession(st) && typeof UG_ADMIN !== 'undefined' ? '<div class="ug-hr" style="margin:12px 0"></div>' + UG_ADMIN.assignmentPanel(st, i) : '') +
           '</div></div>' +
         '</div>' +
       '</div>' +

@@ -112,9 +112,6 @@ const UG_ALARM = (function () {
       'Every SOS',
       'A team that could not be sent automatically (no free unit, no team for the hazard)'] },
     super_admin: { test: 'admin', events: [
-      'Every SOS',
-      'A new Emergency-severity report: the hazard\'s own alarm',
-      'A team that could not be sent automatically',
       'A change request waiting for your approval'] },
     dispatch_team: { test: 'dispatch', events: [
       'A new dispatch for your unit: the hazard\'s own alarm',

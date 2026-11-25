@@ -212,7 +212,13 @@ with checks(sort_order, migration, installed, evidence) as (
               and tgname='notifications_queue_relief_stock_push' and tgenabled in ('O','A')) and
       exists (select 1 from pg_constraint where conrelid=to_regclass('public.emergency_delivery')
               and conname='emergency_delivery_kind_check' and pg_get_constraintdef(oid) like '%relief_low_stock%'),
-      'Normal-priority push queue for relief stock notifications')
+      'Normal-priority push queue for relief stock notifications'),
+    (89, '089_super_admin_monitoring.sql',
+      to_regprocedure('public.admin_incident_records(text,text,timestamptz,uuid)') is not null and
+      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.sos_log') and tgname='sos_record_super_admin_notice' and tgenabled in ('O','A')) and
+      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.reports') and tgname='incident_record_super_admin_notice' and tgenabled in ('O','A')) and
+      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.notifications') and tgname='notifications_skip_super_admin_duty' and tgenabled in ('O','A')),
+      'Super Admin incident history and oversight notifications')
 )
 select migration,
        case when installed then 'INSTALLED' else 'MISSING' end as status,
@@ -307,35 +313,40 @@ with current_state as (
     exists (select 1 from pg_trigger where tgrelid=to_regclass('public.notifications')
               and tgname='notifications_queue_relief_stock_push' and tgenabled in ('O','A')) and
       exists (select 1 from pg_constraint where conrelid=to_regclass('public.emergency_delivery')
-              and conname='emergency_delivery_kind_check' and pg_get_constraintdef(oid) like '%relief_low_stock%') as has_088
+              and conname='emergency_delivery_kind_check' and pg_get_constraintdef(oid) like '%relief_low_stock%') as has_088,
+    to_regprocedure('public.admin_incident_records(text,text,timestamptz,uuid)') is not null and
+      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.sos_log') and tgname='sos_record_super_admin_notice' and tgenabled in ('O','A')) and
+      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.reports') and tgname='incident_record_super_admin_notice' and tgenabled in ('O','A')) and
+      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.notifications') and tgname='notifications_skip_super_admin_duty' and tgenabled in ('O','A')) as has_089
 )
 select case
   when has_067 and not has_relief_foundation then 'STOP: relief security or publication evidence is missing. Review the listed relief milestones.'
   when not has_067 then 'STOP: the database is behind 067 or has gaps. Share the full results before applying the update.'
   when not has_045 then 'STOP: the Super Admin improvements from 045 are missing. Review the full milestone results.'
-  when not has_068 then 'NEXT: apply 068, then continue in filename order through 088.'
-  when not has_069 then 'NEXT: apply 069, then continue in filename order through 088.'
-  when not has_070 then 'NEXT: apply 070, then continue in filename order through 088.'
-  when not has_071 then 'NEXT: apply 071, then continue in filename order through 088.'
-  when not has_072 then 'NEXT: apply 072, then continue in filename order through 088.'
-  when not has_073 then 'NEXT: apply 073, then continue in filename order through 088.'
-  when not has_074 then 'NEXT: apply 074, then 075 through 088.'
+  when not has_068 then 'NEXT: apply 068, then continue in filename order through 089.'
+  when not has_069 then 'NEXT: apply 069, then continue in filename order through 089.'
+  when not has_070 then 'NEXT: apply 070, then continue in filename order through 089.'
+  when not has_071 then 'NEXT: apply 071, then continue in filename order through 089.'
+  when not has_072 then 'NEXT: apply 072, then continue in filename order through 089.'
+  when not has_073 then 'NEXT: apply 073, then continue in filename order through 089.'
+  when not has_074 then 'NEXT: apply 074, then 075 through 089.'
   when not has_074_protection then 'STOP: stock write permissions or Realtime publication are incomplete. Review migration 074.'
-  when not has_075 then 'READY: apply 075 through 088.'
-  when not has_076 then 'READY: apply 076 through 088.'
-  when not has_077 then 'READY: apply 077 through 088.'
-  when not has_078 then 'READY: apply 078 through 088.'
-  when not has_079 then 'READY: apply 079 through 088.'
-  when not has_080 then 'READY: apply 080 through 088.'
-  when not has_081 then 'READY: apply 081 through 088.'
-  when not has_082 then 'READY: apply 082 through 088.'
-  when not has_083 then 'READY: apply 083 through 088.'
-  when not has_084 then 'READY: apply 084 through 088.'
-  when not has_085 then 'READY: apply 085 through 088.'
-  when not has_086 then 'READY: apply 086 through 088.'
-  when not has_087 then 'READY: apply 087 through 088.'
-  when not has_088 then 'READY: apply 088.'
-  else 'CURRENT: schema features through 088 are installed.'
+  when not has_075 then 'READY: apply 075 through 089.'
+  when not has_076 then 'READY: apply 076 through 089.'
+  when not has_077 then 'READY: apply 077 through 089.'
+  when not has_078 then 'READY: apply 078 through 089.'
+  when not has_079 then 'READY: apply 079 through 089.'
+  when not has_080 then 'READY: apply 080 through 089.'
+  when not has_081 then 'READY: apply 081 through 089.'
+  when not has_082 then 'READY: apply 082 through 089.'
+  when not has_083 then 'READY: apply 083 through 089.'
+  when not has_084 then 'READY: apply 084 through 089.'
+  when not has_085 then 'READY: apply 085 through 089.'
+  when not has_086 then 'READY: apply 086 through 089.'
+  when not has_087 then 'READY: apply 087 through 089.'
+  when not has_088 then 'READY: apply 088 through 089.'
+  when not has_089 then 'READY: apply 089.'
+  else 'CURRENT: schema features through 089 are installed.'
 end as recommendation
 from current_state;
 

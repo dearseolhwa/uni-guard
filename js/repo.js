@@ -1445,7 +1445,19 @@ const Repo = (function () {
      2. audit_log with the actor's profile embedded (view missing);
      3. plain audit_log rows without actor details (is_super_admin missing).
      Throws (-> error panel) only when every source fails. */
-  async function listAudit(limit) {
+  async function listAdminIncidentRecords(kind, query, before) {
+    const c = client();
+    if (!c) throw new Error('Connect to UniGuard to load the incident records.');
+    const { data, error } = await c.rpc('admin_incident_records', {
+      p_kind: kind, p_query: query,
+      p_before_at: before?.created_at || null, p_before_id: before?.id || null
+    });
+    if (error) fail(error);
+    const rows = data || [];
+    return { rows: rows.slice(0, 25), more: rows.length > 25 };
+  }
+
+  async function listAudit(limit, before) {
     const c = client();
     if (!c) return [];
     const n = limit || 500;
@@ -1463,18 +1475,22 @@ const Repo = (function () {
       };
     };
 
-    let r = await c.from('audit_log_with_actor').select('*')
-      .order('created_at', { ascending: false }).limit(n);
+    const page = (query) => {
+      if (before) query = query.or('created_at.lt.' + before.created_at +
+        ',and(created_at.eq.' + before.created_at + ',id.lt.' + before.id + ')');
+      return query.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(n);
+    };
+
+    let r = await page(c.from('audit_log_with_actor').select('*'));
     if (!r.error && r.data) return r.data.map((a) => shape(a, null));
     console.warn('[UniGuard] audit_log_with_actor unavailable, using audit_log', r.error);
 
-    r = await c.from('audit_log')
-      .select('id, created_at, actor_id, action, entity, entity_id, meta, actor:profiles ( full_name, role, is_super_admin, unit_role, barangay )')
-      .order('created_at', { ascending: false }).limit(n);
+    r = await page(c.from('audit_log')
+      .select('id, created_at, actor_id, action, entity, entity_id, meta, actor:profiles ( full_name, role, is_super_admin, unit_role, barangay )'));
     if (!r.error && r.data) return r.data.map((a) => shape(a, a.actor));
     console.warn('[UniGuard] audit_log with actor embed failed, using plain rows', r.error);
 
-    r = await c.from('audit_log').select('*').order('created_at', { ascending: false }).limit(n);
+    r = await page(c.from('audit_log').select('*'));
     if (r.error) fail(r.error);
     return (r.data || []).map((a) => shape(a, null));
   }
@@ -1881,6 +1897,14 @@ const Repo = (function () {
     };
   }
 
+  async function loadSosRecord(id) {
+    const c = client();
+    if (!c) return null;
+    const { data, error } = await c.from('sos_log').select('*').eq('id', id).maybeSingle();
+    if (error) fail(error);
+    return data ? toSos(data) : null;
+  }
+
   async function listSos() {
     const c = client();
     if (!c) return [];
@@ -2044,7 +2068,7 @@ const Repo = (function () {
     createAdvisory, updateCenter, setShelterOccupancy, createCenter, createHotline, updateHotline, deleteHotline,
     markRead, markAllRead, listBarangays,
     declareEmergency, subscribedDeviceCount,
-    analytics, analyticsFromViews, writeReliefStock, listUsers, adminUsers, adminAccountDirectory, adminEditStaffAccount, listAudit, listResponders, assignResponder,
+    analytics, analyticsFromViews, writeReliefStock, listUsers, adminUsers, adminAccountDirectory, adminEditStaffAccount, listAudit, listAdminIncidentRecords, listResponders, assignResponder,
     dispatchReportV2, loadDispatches, loadDispatchDirectory,
     /* change request workflow (master prompt · Emergency Hotlines approval) */
     loadChangeRequests, submitChangeRequest, approveChangeRequest, rejectChangeRequest,
@@ -2053,7 +2077,7 @@ const Repo = (function () {
     createGuide, updateGuide,
     createFaq, updateFaq, deleteFaq,
     createRoadWork, createRoadStatus, updateRoadStatus, deleteRoadStatus,
-    submitSos, listSos, updateSosStatus, listOthersReview,
+    submitSos, listSos, loadSosRecord, updateSosStatus, listOthersReview,
     listLguEscalationQueue, lguVerifyOverdueReport,
     logClientError,
     toIncident, toAdvisory, toCenter, toHotline, toNotification, toSos, posFrom,

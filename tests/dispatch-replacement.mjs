@@ -127,9 +127,43 @@ export async function verifyRoles(db) {
   assert.match(noGPSAssignment.instructions,/No GPS location/);
   const deliveries = async (eventId) => (await query('select user_id from public.emergency_delivery where event_id=$1',[eventId])).rows.map(r => r.user_id).sort();
   assert.deepEqual(await deliveries(noGPSAssignment.id), [bfp.admin.id, bfp.member.id].sort());
-  const dutyRecipients = (await query("select id from public.profiles where not disabled and removed_at is null and (role='lgu_ldrrmc' or (role='barangay_official' and barangay_id=$1))",[locality.id])).rows.map(r=>r.id).sort();
+  const dutyRecipients = (await query("select id from public.profiles where not disabled and removed_at is null and ((role='lgu_ldrrmc' and not is_super_admin) or (role='barangay_official' and barangay_id=$1))",[locality.id])).rows.map(r=>r.id).sort();
   assert.deepEqual(await deliveries(noGPS.id), dutyRecipients);
+  const monitoringSos = (await query(
+    "select sos_id,report_id,type,audience,push_status from public.notifications where user_id=$1 and (sos_id=$2 or report_id=$3)",
+    [superAdmin.id,noGPS.id,noGPS.report_id])).rows;
+  assert.deepEqual(monitoringSos,
+    [{sos_id:noGPS.id,report_id:null,type:'sa.sos_record',audience:'super_admin',push_status:null}]);
+  assert.deepEqual(await runAs(superAdmin, 'select id from public.list_pending_sos_receipts() where id=$1', [noGPS.id]), []);
+  await assert.rejects(runAs(superAdmin, "select public.update_sos_status($1,'acknowledged')", [noGPS.id]), /outside your duty area/);
+  assert.deepEqual(await runAs(official, 'select id from public.list_pending_sos_receipts() where id=$1', [noGPS.id]), [{id:noGPS.id}]);
+
+  const [sosEntry] = await runAs(superAdmin,
+    "select * from public.admin_incident_records('sos','poblacion') where id=$1", [noGPS.id]);
+  assert.equal(sosEntry.title, 'Fire SOS');
+  assert.equal(sosEntry.status, 'sent');
+  assert.deepEqual(await runAs(superAdmin,
+    "select id from public.admin_incident_records('sos','poblacion',$1,$2) where id=$2", [sosEntry.created_at,noGPS.id]), []);
+  assert.deepEqual(await runAs(superAdmin, "select id from public.admin_incident_records('reports',$1) where id=$2",
+    [sosEntry.code,noGPS.report_id]), [{id:noGPS.report_id}]);
+  await assert.rejects(runAs(lgu, "select * from public.admin_incident_records('sos')"), {code:'42501'});
+  await assert.rejects(runAs(bfp.member, "select * from public.admin_incident_records('reports')"), {code:'42501'});
+
   assert.equal((await first("select count(*)::int as n from net.fixture_calls where url='https://worker.example.test' and headers->>'Authorization'='Bearer fixture-emergency-token'")).n,3);
+  const reporter = await account('citizen', locality);
+  const reportInput = {hazard_type:'Flood', description:'Monitoring fixture', barangay:'Poblacion',
+    severity:'warning', lat:16.0223, lng:120.2312};
+  const hazard = await value(reporter, 'select public.submit_hazard_report($1,$2::jsonb) as value', [randomUUID(),reportInput]);
+  assert.equal((await runAs(superAdmin,
+    "select id from public.admin_incident_records('reports','flood') where id=$1", [hazard.id])).length, 1);
+  assert.deepEqual(await runAs(superAdmin,
+    "select type,audience,push_status from public.notifications where report_id=$1", [hazard.id]),
+    [{type:'sa.report_record',audience:'super_admin',push_status:null}]);
+  await query('update public.profiles set is_super_admin=false where id=$1', [superAdmin.id]);
+  assert.deepEqual(await runAs(superAdmin, "select id from public.notifications where type='sa.sos_record'"), []);
+  await query('update public.profiles set is_super_admin=true where id=$1', [superAdmin.id]);
+  console.log('PASS Super Admin incident history, quiet notices, and SOS duty scope.');
+
   // Removing the oldest unit's staff did not silently block or redirect a fire assignment.
   const outside = await value(otherCitizen, "select public.submit_sos(14.6,120.98,10,'Outside service area','fire') as value");
   assert.equal(outside.report_id, null);

@@ -132,6 +132,7 @@ const staff = {
 const rowsToSend = [
   ['bfp-job', 'dispatch', 'assignment', 'bfp'],
   ['sos-job', 'sos', 'sos-log', 'duty'],
+  ['sos-super-admin', 'sos', 'sos-log', 'reliefSuper'],
   ['review-job', 'report_review', 'intake', 'local'],
   ['gap-job', 'dispatch_gap', 'verified', 'duty'],
   ['confirmed-job', 'hazard_confirmed', 'verified', 'bfp', unit],
@@ -215,7 +216,7 @@ try {
   for (const [id, channel] of [['bfp-job', 'push'], ['review-job', 'push'], ['confirmed-job', 'push'], ['sos-job', 'sms'], ['gap-job', 'sms'], ['stock-push', 'push']]) {
     assert.deepEqual(finished.get(id), { channel, outcome: 'sent' });
   }
-  for (const id of ['foreign-job', 'alternate-job', 'removed-job', 'stale-job', 'acknowledged-job', 'stock-no-push', 'stock-read', 'stock-unauthorized']) {
+  for (const id of ['foreign-job', 'alternate-job', 'removed-job', 'stale-job', 'acknowledged-job', 'sos-super-admin', 'stock-no-push', 'stock-read', 'stock-unauthorized']) {
     assert.deepEqual(finished.get(id), { channel: null, outcome: 'cancelled' });
   }
   console.log('PASS Delivery worker scopes emergency and relief push, reserves SMS for incident alerts, and skips handled or unauthorized jobs.');

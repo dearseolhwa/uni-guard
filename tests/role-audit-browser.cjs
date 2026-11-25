@@ -691,6 +691,60 @@ async function reliefDocumentPreviews(browser, app) {
   console.log('PASS Relief document buttons open sample images on desktop and small phones, restore focus, and preserve the parent schedule.');
 }
 
+async function superAdminMonitoring(browser, app, mobile = false) {
+  const {page, context} = await fixture(browser, app, {mobile});
+  try {
+    await enter(page, app, 'lgu_ldrrmc', 'admin-home', 'super_admin');
+    await page.addStyleTag({content:'#ug-demo { display:none !important; }'});
+    await page.evaluate(() => {
+      UG.DATA.sosLog = [];
+      UG.DATA.notifications = [{id:'monitoring-notice', audience:'super_admin', type:'sa.sos_record',
+        title:'SOS recorded · Fire', body:'Poblacion', sos_id:'historical-sos', unread:true}];
+      Repo.markRead = async () => {};
+      const stamp = '2025-01-01T12:00:00Z';
+      Repo.listAdminIncidentRecords = async (kind, query, before) => {
+        if (kind !== 'sos') return {rows:[], more:false};
+        if (query === 'missing') return {rows:[], more:false};
+        return before
+          ? {rows:[{id:'older-sos', title:'Medical SOS', created_at:'2024-01-01T12:00:00Z', status:'resolved'}], more:false}
+          : {rows:[{id:'historical-sos', title:'Fire SOS', barangay:'Poblacion', created_at:stamp, status:'sent'}], more:true};
+      };
+      Repo.loadSosRecord = async id => ({id, kind:'fire', status:'sent', needs_receipt:true, barangay:'Poblacion',
+        created_at:stamp, profile_name:'Fixture resident', note:'Historical report detail'});
+      UG_URGENT.fire({id:'fixture-urgent', severity:'emergency', title:'Fixture emergency'});
+      UG_APP.render();
+    });
+    assert.equal(await page.locator('.ug-urgent').count(), 0);
+    await page.locator('[data-act="sa-view"][data-view="records"]:visible').first().click();
+    await page.getByRole('button', {name:'SOS records', exact:true}).click();
+    await page.getByRole('button', {name:'Load older records'}).click();
+    await page.getByRole('button', {name:/Medical SOS/}).waitFor();
+    const search = page.getByRole('searchbox', {name:'Search incident records'});
+    await search.fill('missing');
+    await search.press('Enter');
+    await page.getByText('No records found.').waitFor();
+    await search.fill('Poblacion');
+    await page.getByRole('button', {name:'Search', exact:true}).click();
+    await page.getByRole('button', {name:/Fire SOS/}).click();
+    const dialog = page.getByRole('dialog', {name:/SOS.*Fire/});
+    await dialog.getByText('Historical report detail').waitFor();
+    assert.equal(await dialog.locator('[data-act="sos-ack"], [data-act="sos-resolve"]').count(), 0);
+    await dialog.getByRole('button', {name:'Close', exact:true}).last().click();
+    await page.locator('[data-act="sa-notif"]:visible').first().click();
+    const notifications = page.getByRole('dialog', {name:'Notifications'});
+    await notifications.getByText('Incident monitoring').waitFor();
+    await notifications.getByRole('button', {name:/SOS recorded · Fire/}).click();
+    await dialog.waitFor();
+    assert.equal(await page.evaluate(() => UG.DATA.notifications.find(n => n.id === 'monitoring-notice').unread), false);
+    await dialog.getByRole('button', {name:'Close', exact:true}).last().click();
+    await page.locator('[data-act="sa-view"][data-view="accounts"]:visible').first().click();
+    assert.equal(await page.getByRole('button', {name:'New account'}).isEnabled(), true);
+  } finally {
+    await context.close();
+  }
+  console.log('PASS Super Admin history search, older records, quiet SOS details and account access on ' + (mobile ? 'mobile.' : 'desktop.'));
+}
+
 module.exports = async function verifyRoleAudits(browser, app) {
   await dispatchFailure(browser, app);
   await dispatchActiveControls(browser, app);
@@ -703,5 +757,6 @@ module.exports = async function verifyRoleAudits(browser, app) {
   await escortAndEquipmentHistory(browser, app);
   await reliefAuditFollowup(browser, app);
   await reliefDocumentPreviews(browser, app);
+  await Promise.all([false, true].map(mobile => superAdminMonitoring(browser, app, mobile)));
   await roleSweep(browser, app);
 };

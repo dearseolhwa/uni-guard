@@ -793,3 +793,10 @@ body:has(.ug-sa) { background: #E4E6EE !important; }
   .ug-sa .ug-sosx.is-min { top: auto !important; bottom: calc(112px + env(safe-area-inset-bottom)) !important; right: 16px !important; left: auto !important; }
   .ug-sa .ug-sosx:not(.is-min) { bottom: calc(112px + env(safe-area-inset-bottom)) !important; }
 }
+
+/* Incident records use the existing activity rows and filters. */
+.ug-sa .sa-record-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
+.ug-sa .sa-record-toolbar h2 { margin: 0; font-size: 18px; }
+.ug-sa .sa-record-toolbar .sa-fin { flex: 1; min-width: min(220px, 100%); }
+.ug-sa .sa-record-row { width: 100%; border: 0; border-bottom: 1px solid #F1E9D8; background: none; color: inherit; font: inherit; text-align: left; }
+.ug-sa .sa-record-row:last-child { border-bottom: 0; }

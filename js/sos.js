@@ -165,7 +165,7 @@ const UG_SOS = (function () {
      prompt while the browser still blocks sound, and open and personally unacknowledged SOS requests */
   function activeStrip(st) {
     const role = st && st.session && st.session.role;
-    if (role !== 'lgu_ldrrmc' && role !== 'barangay_official') return '';
+    if (st?.session?.superAdmin || (role !== 'lgu_ldrrmc' && role !== 'barangay_official')) return '';
     const needSound = typeof UG_ALARM !== 'undefined' && !UG_ALARM.muted() && UG_ALARM.needsUnlock();
     const sound = needSound
       ? UG.note('alarm', 'off', 'bell', 'Alarm sound is off', 'Tap here once so SOS and new reports can ring on this screen.',
@@ -320,7 +320,7 @@ const UG_SOS = (function () {
             '<div class="sf-main"><p class="sf-txt"><b>' + esc(name) + '</b> sent a <b>' + esc(kindLabel(s.kind)) + ' SOS</b>' + (where ? ' from ' + esc(where) : '') + '.' +
               (!s.report_id && st0 !== 'resolved' ? ' <span class="sf-warn">No team sent.</span>' : '') + '</p>' +
               '<span class="sf-time">' + esc(s.time || '') + ' · ' + esc(what) + '</span>' +
-              (s.needs_receipt ? '<div class="sf-acts">' +
+              (s.needs_receipt && !st.session?.superAdmin ? '<div class="sf-acts">' +
                   '<button class="sf-go"' + A('sos-ack', attr({ id: s.id })) + '>Acknowledge</button>' +
                   (tel ? '<a class="sf-call" href="tel:' + esc(tel) + '">Call</a>' : '') + '</div>' : '') +
             '</div>' +
@@ -344,8 +344,8 @@ const UG_SOS = (function () {
 
   /* the SOS detail modal: sender, contact, time, status, map location and the
      acknowledge / resolve actions, scoped per barangay by migration 029. */
-  function sosDetailModal(st, id) {
-    const s = (UG.DATA.sosLog || []).find((x) => x.id === id);
+  function sosDetailModal(st, id, selected) {
+    const s = selected || (UG.DATA.sosLog || []).find((x) => x.id === id);
     if (!s) return;
     const KIND = {
       medical: ['Medical emergency', 'plus', ['Ambulance', 'Barangay Response Team']],
@@ -356,10 +356,12 @@ const UG_SOS = (function () {
     };
     const k = KIND[s.kind] || KIND.other;
     const st8 = s.status === 'resolved' ? 'resolved' : s.status === 'acknowledged' ? 'acknowledged' : 'sent';
+    const session = st.session;
+    const monitoring = !!session?.superAdmin;
     const STATE = {
-      sent: ['New', 'Nobody has acknowledged this SOS yet. Acknowledging tells the sender that help has seen it.'],
+      sent: ['New', monitoring ? 'The duty office has yet to acknowledge this SOS.' : 'Nobody has acknowledged this SOS yet. Acknowledging tells the sender that help has seen it.'],
       acknowledged: ['Acknowledged', 'The sender has been told that help has seen their SOS.'],
-      resolved: s.expired ? ['Unanswered', 'No one acknowledged this SOS within 12 hours, so it was closed automatically and the sender was told to call the hotline. Follow up with them if you can.']
+      resolved: s.expired ? ['Unanswered', 'No one acknowledged this SOS within 12 hours, so it was closed automatically and the sender was told to call the hotline.' + (monitoring ? '' : ' Follow up with them if you can.')]
         : ['Resolved', 'This emergency has been closed.']
     }[st8];
     /* who answered it and when (migration 064) */
@@ -373,7 +375,6 @@ const UG_SOS = (function () {
     const teamsHtml = (list) => list.map((t) => '<span class="sd-team">' + esc(t) + '</span>').join('');
     const sent = s.report_id ? ((UG.DATA.dispatches || {})[s.report_id] || []).filter((d) => d.dispatch_status !== 'declined') : [];
 
-    const session = typeof Auth !== 'undefined' && Auth.state.session;
     const canLink = !s.report_id && st8 !== 'resolved' && session &&
       session.role === 'lgu_ldrrmc' && !session.superAdmin;
     const response = s.report_id
@@ -381,11 +382,11 @@ const UG_SOS = (function () {
           '<b>Linked incident response</b>' +
           '<p>The linked incident report' + (inc && inc.id ? ' (' + esc(inc.id) + ')' : '') + ' tracks teams assigned to this SOS.</p>' +
           '<div class="sd-teams" data-sos-teams>' + teamsHtml(sent.map((d) => d.team)) + '</div>' +
-          (sent.length ? '' : '<small class="sd-fine" data-sos-teams-note>Open the linked report to view or assign response teams.</small>') +
+          (sent.length ? '' : '<small class="sd-fine" data-sos-teams-note>Open the linked report to view the response history.</small>') +
         '</div></div>'
       : '<div class="sd-box is-warn"><span class="sd-box-i">' + I('warning', 15) + '</span><div>' +
           '<b>No team has been sent</b>' +
-          '<p>' + (hasFix
+          '<p>' + (monitoring ? 'There is no linked incident. Response coordination is handled by the duty office.' : hasFix
             ? 'The SOS could not be turned into a report automatically (for example, it was sent from outside Lingayen). Call the sender and send a team from the Incident Queue.'
             : 'An incident could not be linked using the available location. Call the sender to confirm the address and arrange a response.') + '</p>' +
           '<div class="sd-teams">' + teamsHtml(k[2]) + '</div>' +
@@ -417,10 +418,10 @@ const UG_SOS = (function () {
           '<p class="sd-fine">The barangay comes from the GPS location, or from the sender\'s profile when there is no location.</p></div>',
       footer:
         '<button class="ug-btn" data-modal-close>Close</button>' +
-        (s.report_id ? '<button class="ug-btn" data-act="open-incident" data-id="' + esc(s.report_id) + '">' + I('doc', 14) + 'Open report</button>' : '') +
+        (s.report_id ? '<button class="ug-btn" data-act="open-linked-report" data-id="' + esc(s.report_id) + '">' + I('doc', 14) + 'Open report</button>' : '') +
         (canLink ? '<button class="ug-btn" data-act="sos-link-report" data-id="' + esc(s.id) + '">Link incident report</button>' : '') +
-        (st8 === 'acknowledged' && !s.needs_receipt ? '<button class="ug-btn" data-act="sos-resolve" data-id="' + esc(s.id) + '">' + I('check', 14) + 'Mark resolved</button>' : '') +
-        (s.needs_receipt ? '<button class="ug-btn ug-btn--signal sd-ack" data-act="sos-ack" data-id="' + esc(s.id) + '">' + I('check', 14) + 'Acknowledge</button>' : ''),
+        (!monitoring && st8 === 'acknowledged' && !s.needs_receipt ? '<button class="ug-btn" data-act="sos-resolve" data-id="' + esc(s.id) + '">' + I('check', 14) + 'Mark resolved</button>' : '') +
+        (!monitoring && s.needs_receipt ? '<button class="ug-btn ug-btn--signal sd-ack" data-act="sos-ack" data-id="' + esc(s.id) + '">' + I('check', 14) + 'Acknowledge</button>' : ''),
       /* MapView holds one map at a time, so the mini map replaced the page's
          map; re-render on close to bring the page map back */
       onClose: () => {

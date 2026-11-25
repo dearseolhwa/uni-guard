@@ -1897,6 +1897,7 @@
     },
     'open-incident': (d) => {
       S.openId = d.id;
+      S.incidentBackRoute = isSuperAdmin() && S.route === 'admin-home' ? 'admin-home' : 'incidents';
       S.reportBackRoute = S.route === 'map' || S.route === 'sos' || S.route === 'home' ? S.route : 'reports';
       S.route = S.role === 'citizen' ? 'report-detail' : 'incident';
       render();
@@ -1939,7 +1940,19 @@
       render();
       loadDispatchesFor(d.id);
     },
-    'open-sos-detail': (d) => { UG_SOS.sosDetailModal(S, d.id); },
+    'open-sos-detail': async (d) => {
+      const owner = S.session, route = S.route;
+      if (!owner || !d.id) return;
+      try {
+        const row = (UG.DATA.sosLog || []).find((item) => item.id === d.id) ||
+          (isSuperAdmin() ? await Repo.loadSosRecord(d.id) : null);
+        if (owner !== S.session || route !== S.route) return;
+        if (!row) { toast('This SOS record is unavailable.', 'warning'); return; }
+        UG_SOS.sosDetailModal(S, d.id, row);
+      } catch (error) {
+        if (owner === S.session && route === S.route) toast(error, 'warning');
+      }
+    },
     'sos-filter': (d) => { S.sosFilter = d.v; render(); },
     'sos-search-clear': () => { S.sosSearch = ''; render(); },
     /* the tap itself unlocks browser audio; play a short SOS so they hear it works */
@@ -3506,12 +3519,18 @@
       } else if (d.relief) {
         open('relief', d.relief);
       } else if (d.sos) {
+        if (isSuperAdmin()) { await APP_ACTIONS['open-sos-detail']({ id: d.sos }); return; }
         /* staff: the SOS log, then that SOS's detail; resident: their SOS screen */
         go('sos'); render();
         if (staff) {
-          try { UG.DATA.sosLog = await Repo.listSos(); } catch (e) { }
+          const owner = S.session;
+          try {
+            const rows = await Repo.listSos();
+            if (owner === S.session) UG.DATA.sosLog = rows;
+          } catch (e) { }
+          if (owner !== S.session || S.route !== 'sos') return;
           render();
-          if ((UG.DATA.sosLog || []).some((x) => x.id === d.sos)) UG_SOS.sosDetailModal(S, d.sos);
+          await APP_ACTIONS['open-sos-detail']({ id: d.sos });
         }
       } else {
         render();
@@ -4341,6 +4360,7 @@
     /* both run from the SOS detail pop-up; reload the log afterwards so the
        status badge in the list is current */
     'sos-ack': async (d) => {
+      if (isSuperAdmin()) return;
       const x = (UG.DATA.sosLog || []).find((r) => String(r.id) === String(d.id)) || {};
       /* a quick confirmation, so a stray tap does not tell the sender help has seen it */
       const ok = await UG_FEATURES.confirm({
@@ -4362,6 +4382,7 @@
     },
 
     'sos-resolve': async (d) => {
+      if (isSuperAdmin()) return;
       try { await Repo.updateSosStatus(d.id, 'resolved'); toast('SOS marked resolved', 'prepared'); }
       catch (e) { toast(e.message, 'warning'); }
       try { if (Repo.client()) UG.DATA.sosLog = await Repo.listSos(); } catch (e) { }
@@ -4405,7 +4426,7 @@
 
     /* ------------------------------------------ edit an incident (officials) */
     'edit-report': async (d) => {
-      const inc = (UG.DATA.incidents || []).find((i) => i.id === d.id || i.uuid === d.id);
+      const inc = Repo.findReport(d.id);
       if (!inc) return;
       const hazardOpts = UG.DATA.hazards.map((h) => '<option value="' + UG_UTIL.esc(h) + '"' + (h === inc.hazard_type ? ' selected' : '') + '>' + UG_UTIL.esc(h) + '</option>').join('');
       const sevOpts = ['advisory', 'warning', 'emergency'].map((sv) => '<option value="' + sv + '"' + (sv === inc.sev ? ' selected' : '') + '>' + UG_UTIL.esc(UG_THEME.sev(sv).label) + '</option>').join('');
@@ -6158,7 +6179,7 @@
        resident     help dispatched to / arriving at their own report or SOS
        barangay     new report or SOS in their barangay, their Response Team sent
        LGU          any new report, any SOS, a team that could not be auto-sent
-       Super Admin  SOS, new Emergency reports, a team not auto-sent, approvals
+       Super Admin  change requests awaiting approval
      (Units ring in js/dispatch.js; emergency alerts in js/urgent-alerts.js.)
      The first load after sign-in only records what is already there, so
      opening the app is silent. */
@@ -6203,8 +6224,7 @@
       const team = newN.some((n) => n.type === 'dispatch');
       kind = sos ? 'sos' : newInc.length ? newInc[0].hazard : team ? 'dispatch' : null;
     } else if (sup) {
-      const emergency = newInc.filter((i) => i.sev === 'emergency');
-      kind = sos ? 'sos' : emergency.length ? emergency[0].hazard : needsDispatch ? 'attention' : newCr.length ? 'admin' : null;
+      if (newCr.length) kind = 'admin';
     } else if (role === 'lgu_ldrrmc') {
       kind = sos ? 'sos' : newInc.length ? newInc[0].hazard : needsDispatch ? 'attention' : newN.some((n) => n.type === 'dispatch') ? 'dispatch' : null;
     }
@@ -6217,8 +6237,7 @@
   function instantAlarm(table, row) {
     if (!S.session || !row || !alarmSeen) return;
     const role = S.session.role;
-    if (role === 'dispatch_team') return;
-    const sup = !!S.session.superAdmin;
+    if (role === 'dispatch_team' || S.session.superAdmin) return;
     let key = '', kind = null;
     if (table === 'notifications') {
       if (row.user_id && S.session.id && row.user_id !== S.session.id) return;
@@ -6236,7 +6255,6 @@
       key = 'r' + row.id;
       if (role === 'citizen' || alarmSeen.has(key)) return;
       if (role === 'barangay_official' && S.session.barangay_id && row.barangay_id && row.barangay_id !== S.session.barangay_id) return;
-      if (sup && row.severity !== 'emergency') return;
       kind = row.hazard_type || 'report';
     }
     if (key) alarmSeen.add(key);
@@ -6262,7 +6280,7 @@
   let lastSosAlarmAt = 0;
   function syncSosAlarm() {
     const role = S.session && S.session.role;
-    if ((role !== 'lgu_ldrrmc' && role !== 'barangay_official') ||
+    if (S.session?.superAdmin || (role !== 'lgu_ldrrmc' && role !== 'barangay_official') ||
         !(UG.DATA.sosLog || []).some((row) => row.needs_receipt)) {
       UG_ALARM.stopPendingSos();
       lastSosAlarmAt = 0;
@@ -6296,7 +6314,7 @@
       const sameBarangay = d.row.barangay_id
         ? d.row.barangay_id === staff.barangay_id
         : d.row.barangay && d.row.barangay === staff.barangay;
-      if (staff.role === 'lgu_ldrrmc' || (staff.role === 'barangay_official' && sameBarangay)) {
+      if ((staff.role === 'lgu_ldrrmc' && !staff.superAdmin) || (staff.role === 'barangay_official' && sameBarangay)) {
         const inbox = UG.DATA.sosLog || [];
         if (!inbox.some((row) => row.id === d.row.id)) {
           UG.DATA.sosLog = [Repo.toSos({ ...d.row, needs_receipt: true }), ...inbox];
