@@ -2056,6 +2056,77 @@
     },
     'sos-filter': (d) => { S.sosFilter = d.v; render(); },
     'sos-search-clear': () => { S.sosSearch = ''; render(); },
+    'sos-contact-unit': async (d) => {
+      if (!requireRole(['lgu_ldrrmc']) || isSuperAdmin()) return;
+      const owner = S.session, route = S.route;
+      const sos = (UG.DATA.sosLog || []).find((row) => row.id === d.id);
+      if (!sos || sos.status === 'resolved' || sos.expired) { toast('This SOS is no longer open', 'warning'); return; }
+
+      const c = Repo.client();
+      let units = (UG.DATA.dispatchUnits || []).filter((unit) => unit.active);
+      let canNotify = false;
+      if (c) {
+        try {
+          if (sos.report_id) {
+            const { data, error } = await c.from('report_dispatches').select('id').eq('report_id', sos.report_id)
+              .not('dispatch_status', 'in', '(done,declined)').limit(1);
+            if (error) throw error;
+            if (owner !== S.session || route !== S.route) return;
+            if (data.length) { toast('This SOS already has an active dispatch', 'info'); return; }
+          }
+          const { data, error } = await c.from('dispatch_units').select('id,name,unit_type,contact_number')
+            .eq('active', true).order('name');
+          if (error) throw error;
+          units = data || [];
+          canNotify = true;
+        } catch (error) { /* keep configured phone numbers available if the connection drops */ }
+      }
+      if (owner !== S.session || route !== S.route) return;
+      if (!units.length) { toast(canNotify ? 'No active dispatch units are registered' : 'The dispatch directory is unavailable', 'warning'); return; }
+
+      const esc = UG_UTIL.esc, icon = UG.icon;
+      UG_FEATURES.modal({
+        title: 'Contact a dispatch unit',
+        body: '<label class="ug-field"><span class="ug-lab">Dispatch unit</span><select class="ug-sel" data-sos-contact-unit>' +
+          units.map((unit) => '<option value="' + esc(unit.id) + '">' + esc(unit.name + ' · ' + unit.unit_type) + '</option>').join('') +
+          '</select></label><div data-sos-unit-phone></div>' +
+          '<p class="ug-help">' + (canNotify ? 'Send an in-app coordination notice. Dispatch assignments are made from the incident.'
+            : 'Connect to UniGuard to send a notice.') + '</p>',
+        footer: '<button class="ug-btn" data-modal-close>Close</button>' +
+          (canNotify ? '<button class="ug-btn ug-btn--signal" data-sos-unit-notify>' + icon('bell', 14) + 'Notify unit</button>' : ''),
+        onMount: (wrap, close) => {
+          const picker = wrap.querySelector('[data-sos-contact-unit]');
+          const phone = wrap.querySelector('[data-sos-unit-phone]');
+          const selected = () => units.find((unit) => unit.id === picker.value);
+          const showPhone = () => {
+            const number = String(selected()?.contact_number || '').replace(/[^\d+]/g, '');
+            phone.innerHTML = /^\+?\d+$/.test(number)
+              ? '<a class="ug-btn" href="tel:' + esc(number) + '">' + icon('phone', 14) + 'Call unit · ' + esc(selected().contact_number) + '</a>'
+              : '<p class="ug-help">This unit has no phone number in the directory.</p>';
+          };
+          picker.addEventListener('change', showPhone);
+          showPhone();
+          picker.focus();
+
+          const send = wrap.querySelector('[data-sos-unit-notify]');
+          if (!send) return;
+          send.addEventListener('click', async () => {
+            const unit = selected();
+            if (!unit || owner !== S.session || send.disabled) return;
+            send.disabled = picker.disabled = true;
+            try {
+              const { data, error } = await c.rpc('notify_sos_dispatch_unit', { p_sos_id: sos.id, p_unit_id: unit.id });
+              if (error) throw error;
+              if (owner !== S.session) { close(); return; }
+              toast(data ? 'Notice sent to ' + unit.name : unit.name + ' has already been notified about this SOS', 'info');
+              close();
+            } catch (error) {
+              if (owner === S.session) toast(error.message || 'Could not notify the dispatch unit', 'warning');
+            } finally { send.disabled = picker.disabled = false; }
+          });
+        }
+      });
+    },
     /* the tap itself unlocks browser audio; play a short SOS so they hear it works */
     'sos-dock': () => { UG_SOS.toggleDock(); },
     /* dismiss a glass notice (UG.note); it stays hidden until its content changes */
@@ -6533,7 +6604,7 @@
        dispatch and emergency alerts already raise their own alarm cards. */
     if (d.table === 'notifications' && d.type === 'INSERT' && d.row && S.session && d.row.user_id === S.session.id) {
       const n = d.row;
-      const loud = /^(sos|dispatch)/.test(String(n.type || '')) || n.tone === 'emergency';
+      const loud = (n.type !== 'sos_unit_notice' && /^(sos|dispatch)/.test(String(n.type || ''))) || n.tone === 'emergency';
       if (!loud && n.title) toast(n.title + (n.body ? ' · ' + String(n.body).slice(0, 90) + (String(n.body).length > 90 ? '…' : '') : ''), n.tone === 'warning' ? 'warning' : 'info');
     }
     /* an emergency advisory (or emergency declaration) raises the alert

@@ -206,6 +206,9 @@ const UG_SOS = (function () {
   /* Duty officers (barangay officials, LDRRMO staff) acknowledge and resolve
      SOS. The Super Admin follows them read-only (migration 093). */
   const answersSos = (st) => !(st && st.session && st.session.superAdmin);
+  const canContactUnit = (st, sos) => st.session?.role === 'lgu_ldrrmc' && answersSos(st) &&
+    sos.status !== 'resolved' && !sos.expired;
+  const hasActiveTeam = (rows) => rows.some((d) => !['done', 'declined'].includes(d.dispatch_status));
 
   /* the strip on top of every console screen: the "enable alarm sound"
      prompt while the browser still blocks sound, and open and personally unacknowledged SOS requests */
@@ -375,6 +378,10 @@ const UG_SOS = (function () {
           const mins = s.created_at ? Math.max(0, Math.floor((Date.now() - Date.parse(s.created_at)) / 60000)) : 0;
           const late = st0 === 'sent' && mins >= 5;
           const name = s.profile_name || 'A resident';
+          const assignments = s.report_id ? U.DATA.dispatches?.[s.report_id] : [];
+          const noActiveTeam = assignments && !hasActiveTeam(assignments) && st0 !== 'resolved';
+          const contactUnit = noActiveTeam && canContactUnit(st, s);
+          const needsReceipt = s.needs_receipt && answersSos(st);
           const what = st0 === 'sent' ? (late ? 'No response yet' : 'New')
             : st0 === 'acknowledged' ? 'Acknowledged' + (s.acknowledged_by_name ? ' by ' + s.acknowledged_by_name : '')
             : s.expired ? 'Unanswered · closed automatically after 12 h'
@@ -382,12 +389,13 @@ const UG_SOS = (function () {
           return '<div class="sf-row is-' + st0 + (s.expired ? ' is-expired' : '') + '" role="button" tabindex="0" data-act="open-sos-detail" data-id="' + esc(s.id) + '">' +
             '<span class="sf-av">' + esc(name.trim().charAt(0).toUpperCase()) + '<i class="sf-badge is-' + esc(s.kind || 'other') + '">' + I(KI[s.kind] || 'alert', 11) + '</i></span>' +
             '<div class="sf-main"><p class="sf-txt"><b>' + esc(name) + '</b> sent a <b>' + esc(kindLabel(s.kind)) + ' SOS</b>' + (where ? ' from ' + esc(where) : '') + '.' +
-              (!s.report_id && st0 !== 'resolved' ? ' <span class="sf-warn">No team sent.</span>' : '') + '</p>' +
+              (noActiveTeam ? ' <span class="sf-warn">' + (s.report_id ? 'No active dispatch.' : 'No team sent.') + '</span>' : '') + '</p>' +
               '<span class="sf-time">' + esc(s.time || '') + ' · ' + esc(what) + '</span>' +
-              (s.needs_receipt && answersSos(st) ? '<div class="sf-acts">' +
+              (needsReceipt || contactUnit ? '<div class="sf-acts">' +
                   /* already answered by someone else: you are only recording that you saw it */
-                  '<button class="sf-go"' + A('sos-ack', attr({ id: s.id })) + '>' + (st0 === 'sent' ? 'Acknowledge' : 'Mark as seen') + '</button>' +
-                  (tel ? '<a class="sf-call" href="tel:' + esc(tel) + '">Call</a>' : '') + '</div>' : '') +
+                  (needsReceipt ? '<button class="sf-go"' + A('sos-ack', attr({ id: s.id })) + '>' + (st0 === 'sent' ? 'Acknowledge' : 'Mark as seen') + '</button>' : '') +
+                  (contactUnit ? '<button class="sf-call"' + A('sos-contact-unit', attr({ id: s.id })) + '>Contact unit</button>' : '') +
+                  (needsReceipt && tel ? '<a class="sf-call" href="tel:' + esc(tel) + '">Call sender</a>' : '') + '</div>' : '') +
             '</div>' +
             (st0 === 'sent' ? '<i class="sf-dot" aria-label="New"></i>' : tel ? '<a class="sf-tel" href="tel:' + esc(tel) + '" onclick="event.stopPropagation()" aria-label="Call">' + I('phone', 15) + '</a>' : '') +
           '</div>';
@@ -443,6 +451,10 @@ const UG_SOS = (function () {
 
     const canLink = !s.report_id && st8 !== 'resolved' && session &&
       session.role === 'lgu_ldrrmc' && !session.superAdmin;
+    const assignments = s.report_id ? U.DATA.dispatches?.[s.report_id] : [];
+    const contact = canContactUnit(st, s) ? '<div data-sos-contact-area' +
+      (!assignments || hasActiveTeam(assignments) ? ' hidden' : '') + '><button class="ug-btn" data-keep-modal' +
+      A('sos-contact-unit', attr({ id: s.id })) + '>' + I('phone', 14) + 'Contact unit</button></div>' : '';
     const response = s.report_id
       ? '<div class="sd-box is-ok"><span class="sd-box-i">' + I('truck', 15) + '</span><div>' +
           '<b>Linked incident response</b>' +
@@ -492,7 +504,7 @@ const UG_SOS = (function () {
           ? '<a class="sd-call" href="' + esc(tel) + '">' + I('phone', 16) + '<span><b>Call ' + esc(s.profile_name ? s.profile_name.split(' ')[0] : 'the sender') + '</b><small>' + esc(s.profile_phone) + '</small></span></a>'
           : '<div class="sd-nofix">' + I('phone', 15) + '<span>The sender has no phone number on their profile.</span></div>') +
         (s.note ? '<div class="sd-sec"><h4>Message from the sender</h4><p class="sd-note">' + esc(s.note) + '</p></div>' : '') +
-        '<div class="sd-sec"><h4>Response</h4>' + response + '</div>' +
+        '<div class="sd-sec"><h4>Response</h4>' + response + contact + '</div>' +
         '<div class="sd-sec"><h4>Location</h4>' + where +
           '<p class="sd-fine">The barangay comes from the GPS location, or from the sender\'s profile when there is no location.</p></div>',
       footer:
@@ -514,6 +526,8 @@ const UG_SOS = (function () {
         /* the teams actually on the report, once loaded */
         if (s.report_id && typeof Repo !== 'undefined' && Repo.loadDispatches) {
           Repo.loadDispatches(s.report_id).then((rows) => {
+            const contactArea = wrap.querySelector('[data-sos-contact-area]');
+            if (contactArea) contactArea.hidden = hasActiveTeam(rows || []);
             const live = (rows || []).filter((d) => d.dispatch_status !== 'declined');
             const box = wrap.querySelector('[data-sos-teams]');
             if (!box || !live.length) return;

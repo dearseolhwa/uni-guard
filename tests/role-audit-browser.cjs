@@ -745,6 +745,44 @@ async function superAdminMonitoring(browser, app, mobile = false) {
   console.log('PASS Super Admin history search, older records, quiet SOS details and account access on ' + (mobile ? 'mobile.' : 'desktop.'));
 }
 
+async function sosUnitContact(browser, app) {
+  const {page, context} = await fixture(browser, app);
+  try {
+    await enter(page, app, 'lgu_ldrrmc', 'sos');
+    await page.evaluate(() => {
+      UG.DATA.sosLog = [
+        {id:'unassigned', kind:'medical', status:'acknowledged', profile_name:'Unassigned fixture'},
+        {id:'assigned', kind:'fire', status:'acknowledged', profile_name:'Assigned fixture', report_id:'assigned-report'},
+        {id:'resolved', kind:'fire', status:'resolved', profile_name:'Resolved fixture'}
+      ];
+      UG.DATA.dispatches = {'assigned-report': [{dispatch_status:'en_route'}]};
+      const units = [
+        {id:'rescue', name:'Lingayen Rescue Unit', unit_type:'Rescue', contact_number:'+63 (75) 123-4567'},
+        {id:'fire', name:'Fire station', unit_type:'BFP', contact_number:''}
+      ];
+      window.sosNoticeRequests = [];
+      Repo.client = () => ({
+        from: () => ({select: () => ({eq: () => ({order: async () => ({data:units})})})}),
+        rpc: async (name, args) => { window.sosNoticeRequests.push({name, args}); return {data:2}; }
+      });
+      UG_APP.render();
+    });
+    const contact = page.getByRole('button', {name:'Contact unit', exact:true});
+    assert.equal(await contact.count(), 1);
+    await contact.click();
+    const picker = page.getByRole('dialog', {name:'Contact a dispatch unit'});
+    assert.equal(await picker.getByRole('link', {name:/Call unit/}).getAttribute('href'), 'tel:+63751234567');
+    await picker.getByRole('combobox', {name:'Dispatch unit'}).selectOption('fire');
+    assert.equal(await picker.getByRole('link', {name:/Call unit/}).count(), 0);
+    await picker.getByRole('button', {name:'Notify unit'}).click();
+    await picker.waitFor({state:'detached'});
+    assert.deepEqual(await page.evaluate(() => window.sosNoticeRequests), [
+      {name:'notify_sos_dispatch_unit', args:{p_sos_id:'unassigned', p_unit_id:'fire'}}
+    ]);
+  } finally { await context.close(); }
+  console.log('PASS LDRRMO can choose a dispatch unit, see its phone number, and notify it from an unassigned SOS.');
+}
+
 module.exports = async function verifyRoleAudits(browser, app) {
   await dispatchFailure(browser, app);
   await dispatchActiveControls(browser, app);
@@ -757,6 +795,7 @@ module.exports = async function verifyRoleAudits(browser, app) {
   await escortAndEquipmentHistory(browser, app);
   await reliefAuditFollowup(browser, app);
   await reliefDocumentPreviews(browser, app);
+  await sosUnitContact(browser, app);
   await Promise.all([false, true].map(mobile => superAdminMonitoring(browser, app, mobile)));
   await roleSweep(browser, app);
 };

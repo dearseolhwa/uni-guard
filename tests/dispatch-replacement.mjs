@@ -168,6 +168,26 @@ export async function verifyRoles(db) {
   const outside = await value(otherCitizen, "select public.submit_sos(14.6,120.98,10,'Outside service area','fire') as value");
   assert.equal(outside.report_id, null);
   assert.equal(outside.dispatched, 0);
+  const notify = (actor, sosId, unitId) => value(actor,
+    'select public.notify_sos_dispatch_unit($1,$2) as value', [sosId,unitId]);
+  for (const actor of [official, citizen, superAdmin, bfp.member]) {
+    await assert.rejects(notify(actor, outside.id, bfp.unit.id), {code:'42501'});
+  }
+  await assert.rejects(notify(lgu, noGPS.id, bfp.unit.id), /already has an active dispatch/);
+  await assert.rejects(notify(lgu, outside.id, unstaffed.id), /no active staff accounts/);
+  assert.equal(await notify(lgu, outside.id, bfp.unit.id), 2);
+  assert.equal(await notify(lgu, outside.id, bfp.unit.id), 0);
+  for (const actor of [bfp.admin, bfp.member]) {
+    const notices = await runAs(actor, "select report_id,body from public.notifications where sos_id=$1 and type='sos_unit_notice'", [outside.id]);
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0].report_id, null);
+    assert.match(notices[0].body, /Contact the LDRRMO duty office/);
+    assert.doesNotMatch(notices[0].body, /Outside service area|14\.6|120\.98/);
+  }
+  assert.deepEqual(await runAs(teams.find(team => team.type === 'PNP').member,
+    "select id from public.notifications where sos_id=$1 and type='sos_unit_notice'", [outside.id]), []);
+  assert.equal((await first("select count(*)::int as n from public.audit_log where entity_id=$1 and action='sos.dispatch_unit_notified'", [outside.id])).n, 1);
+  console.log('PASS SOS unit notices are sent only by duty staff to the selected unit and are safe to retry.');
   await assert.rejects(runAs(otherCitizen, "insert into public.reports(hazard_type,description,severity) values ('Fire','Fixture standard report without position','emergency')"), /location|GPS|coordinates/i);
 
   for (const [kind, target] of [['crime', teams[1]], ['rescue', teams[2]], ['medical', teams[3]]]) {
