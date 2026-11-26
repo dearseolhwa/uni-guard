@@ -31,7 +31,9 @@
    this portal (html[data-portal="barangay"] .ug-frame.ug-d); the shell fills
    it with the light workspace */
 .ug-frame.ug-bg { background: var(--bg-work); }
-.bg-shell { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.bg-shell { flex: 1; min-height: 0; width: 100%; display: flex; overflow: hidden; }
+/* the shared sidebar (css/rail.css) on the left, the header and page beside it */
+.bg-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .bg-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; padding: 0 !important; }
 .bg-page { flex: 1; padding: 32px; }
 .bg-page > .ug-col { min-width: 0; }
@@ -45,33 +47,9 @@
 .bg-word { font-size: 14px; font-weight: 800; letter-spacing: -.02em; color: var(--bg-ink); }
 .bg-word em { font-style: normal; color: var(--bg-mid); }
 .bg-chip { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; background: rgba(var(--bg-ice-rgb),.6); color: var(--bg-navy); border: 1px solid rgba(var(--bg-soft-rgb),.4); white-space: nowrap; }
-.bg-nav { position: relative; flex: 1 1 0; min-width: 0; max-width: 720px; margin: 0 10px; padding: 5px; border-radius: 999px; background: rgba(255,255,255,.8); border: 1px solid rgba(var(--bg-soft-rgb),.4); box-shadow: 0 1px 2px rgba(var(--bg-ink-rgb),.04); overflow: hidden; }
-.bg-nav > div { display: flex; align-items: center; gap: 6px; padding: 0 6px; overflow-x: auto; white-space: nowrap; scroll-behavior: smooth; scrollbar-width: none; overscroll-behavior-x: contain; }
-.bg-nav > div::-webkit-scrollbar { display: none; }
-/* white fades over the clipped sides, shown only while more sections sit
-   behind that side (js/app.js bgNavFade toggles fade-l / fade-r) */
-.bg-nav::before, .bg-nav::after { content: ''; position: absolute; top: 0; bottom: 0; z-index: 2; width: 40px; pointer-events: none; opacity: 0; transition: opacity .2s; }
-.bg-nav::before { left: 0; border-radius: 999px 0 0 999px; background: linear-gradient(90deg, #fff 0%, rgba(255,255,255,.9) 50%, rgba(255,255,255,0) 100%); }
-.bg-nav::after { right: 0; border-radius: 0 999px 999px 0; background: linear-gradient(270deg, #fff 0%, rgba(255,255,255,.9) 50%, rgba(255,255,255,0) 100%); }
-.bg-nav.fade-l::before, .bg-nav.fade-r::after { opacity: 1; }
-.bg-nav-arr { position: absolute; top: 50%; z-index: 3; width: 20px; height: 20px; margin-top: -10px; padding: 0 !important; border-radius: 999px !important; display: grid !important; place-items: center;
-  background: none !important; color: var(--bg-soft) !important; border: 0 !important; box-shadow: none !important;
-  opacity: 0; pointer-events: none; transition: opacity .2s, color .2s; }
-.bg-nav-arr svg { width: 12px; height: 12px; }
-.bg-nav-arr--l { left: 4px; }
-.bg-nav-arr--l svg { transform: rotate(180deg); }
-.bg-nav-arr--r { right: 4px; }
-.bg-nav.fade-l .bg-nav-arr--l, .bg-nav.fade-r .bg-nav-arr--r { opacity: .7; pointer-events: auto; }
-.bg-nav-arr:hover { opacity: 1 !important; color: var(--bg-navy) !important; }
-.bg-nav button { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; line-height: 1.25; letter-spacing: .01em; border-radius: 999px; border: 0; background: none; cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 500; color: var(--bg-mid); white-space: nowrap; transition: background .2s, color .2s; }
-.bg-nav button:hover { color: var(--bg-ink); background: rgba(var(--bg-ice-rgb),.3); }
-.bg-nav button.is-on { padding: 7px 18px; background: var(--bg-navy); color: #fff; box-shadow: 0 1px 2px rgba(var(--bg-ink-rgb),.15); }
-.bg-nav button.is-on:hover { background: var(--bg-mid); }
-.bg-nav button b { font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 999px; background: #C0392B; color: #fff; }
-.bg-nav button i { font-style: normal; font-size: 11px; font-weight: 500; line-height: 1.5; padding: 0 6px; border-radius: 999px; background: rgba(var(--bg-ice-rgb),.6); color: var(--bg-navy); }
-.bg-nav button.is-on i { font-weight: 700; background: rgba(255,255,255,.2); color: #fff; }
-.bg-nav .bg-s { display: none; }
-@media (max-width: 1439px) { .bg-nav .bg-l { display: none; } .bg-nav .bg-s { display: inline; } }
+/* the page title (the sections are in the sidebar, css/rail.css) */
+.bg-title { flex: 1; min-width: 0; margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.02em; color: var(--bg-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 768px) { .bg-brand { display: none !important; } }
 .bg-right { flex: none; display: flex; align-items: center; gap: 8px; }
 .bg-live { height: 38px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 999px; background: #fff; color: var(--bg-navy); border: 1px solid rgba(var(--bg-soft-rgb),.4); box-shadow: 0 1px 2px rgba(var(--bg-ink-rgb),.04); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .bg-live svg { width: 14px; height: 14px; }
@@ -267,13 +245,8 @@
   .bg-mods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bg-recent { max-height: 520px; }
 }
-@media (max-width: 1023px) {
-  .bg-nav { order: 3; flex-basis: 100%; max-width: none; margin: 0; }
-  .bg-top { row-gap: 10px; }
-  .bg-top { flex-wrap: wrap; }
-}
 @media (max-width: 767px) {
-  .bg-nav, .bg-live, .bg-word { display: none; }
+  .bg-title, .bg-live, .bg-word { display: none; }
   .bg-mobile-nav { display: flex; }
   .bg-top { padding: 8px 12px; }
   .bg-page { padding: 16px 12px; }
@@ -503,11 +476,16 @@ html[data-portal="barangay"] .ug-note2 { background: #fff !important; }
    in from the right. Barangay = navy, LDRRMO (and Super Admin) = charcoal. */
 .bg-pbar, .bg-pm, .bg-pm-scrim { display: none; }
 @media (max-width: 767px) {
-  .bg-nav, .bg-menu { display: none !important; }
+  .bg-menu { display: none !important; }
   .bg-body { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
 
   /* the bar */
   .bg-pbar { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; padding: 24px 8px calc(8px + env(safe-area-inset-bottom)); pointer-events: none; }
+  /* the page must not show around or under the floating bar: everything
+     from just above the bar to the bottom edge is filled with the page
+     colour (a short fade at the top keeps the raised Home button natural) */
+  .bg-pbar { --pbar-fill: #EEF4FB; background: linear-gradient(to bottom, rgba(238,244,251,0) 0, var(--pbar-fill) 22px, var(--pbar-fill) 100%); }
+  .ug-cmd .bg-pbar { --pbar-fill: #F3F5F8; background: linear-gradient(to bottom, rgba(243,245,248,0) 0, var(--pbar-fill) 22px, var(--pbar-fill) 100%); }
   .bg-pbar-in { pointer-events: auto; display: flex; align-items: stretch; padding: 0 4px; border-radius: 26px; background: #fff;
     border: 1px solid rgba(126,160,197,.4); box-shadow: 0 8px 28px -10px rgba(1,16,37,.28); }
   .ug-cmd .bg-pbar-in { border-color: #E5E5E5; }
@@ -2707,4 +2685,42 @@ html[data-portal="barangay"] .ug-note2 { background: #fff !important; }
   html[data-portal="admin"] .ug-cmd .bg-pb.is-on .bg-pb-i em { background: #fff; color: #8A5A00; border: 1px solid #F1E3C2; }
   html[data-portal="admin"] .ug-cmd .bg-pb--sos .bg-pb-i em { background: #B91C1C; color: #fff; border: 0; }
   html[data-portal="admin"] .ug-cmd .bg-pb--sos.is-on .bg-pb-i em { background: #fff; color: #B91C1C; border: 0; }
+}
+
+/* Home cards: each hazard / readiness line opens where it comes from */
+.bg-dist-go { display: block; width: calc(100% + 16px); margin: -6px -8px; padding: 6px 8px; border: 0; border-radius: 12px; background: none;
+  cursor: pointer; font: inherit; text-align: left; color: inherit; transition: background .15s; }
+.bg-dist-go:hover { background: rgba(var(--bg-ice-rgb), .35); }
+.bg-dist-go:focus-visible { outline: 2px solid var(--bg-navy); outline-offset: 2px; }
+
+/* Notifications page in the SOS Log's feed style (js/screens.js dNotifs) */
+.nt-card.sf-card { padding: 4px 0 8px !important; }
+.nt-sf .sf-av { background: #F3F4F6; color: #6B7280; }
+.nt-sf.is-sent .sf-av { background: #FBEDED; color: #991B1B; }
+.nt-sf .sf-av svg { width: 20px; height: 20px; }
+.nt-sf .sf-txt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.nt-sf-go { flex: none; display: flex; color: #C4C4C4; }
+.nt-sf:hover .nt-sf-go { color: #6B7280; }
+.nt-sf:focus-visible { outline: 2px solid #991B1B; outline-offset: -2px; }
+@media (max-width: 767px) { .nt-sf .sf-av { width: 44px; height: 44px; } .nt-sf-go { display: none; } }
+
+/* Declare Emergency: emergency red in every theme. css/soft-accents.css
+   (loaded last) turns every solid staff button into a soft tint, so these
+   selectors are more specific to keep this one red. */
+.ug-bg .bg-head-r .bg-btn.bg-btn--emergency, .bg-head-r .bg-btn.bg-btn--emergency {
+  background: #DC2626 !important; border: 1px solid #B91C1C !important; color: #fff !important;
+  box-shadow: 0 0 0 3px rgba(220,38,38,.14), 0 8px 18px -8px rgba(185,28,28,.6) !important; font-weight: 700;
+}
+.ug-bg .bg-head-r .bg-btn.bg-btn--emergency svg, .bg-head-r .bg-btn.bg-btn--emergency svg { color: #fff !important; }
+.ug-bg .bg-head-r .bg-btn.bg-btn--emergency:is(:hover, :focus-visible) { background: #B91C1C !important; border-color: #991B1B !important; color: #fff !important; }
+.ug-bg .bg-head-r .bg-btn.bg-btn--emergency:active { transform: scale(.98); }
+.ug-bg .bg-head-r .bg-btn.bg-btn--emergency:focus-visible { outline: 2px solid #DC2626; outline-offset: 3px; }
+
+/* SOS Log: the list no longer stops at a fixed 640px box with its own
+   scroll (it left an empty band above the phone bottom bar). On phones the
+   whole page scrolls and the card runs its full length; on wider screens the
+   list fills the window height before it scrolls inside. */
+.sl-list { max-height: max(420px, calc(100dvh - 260px)); }
+@media (max-width: 1023.98px) {
+  .sl-list { max-height: none; overflow: visible; }
 }

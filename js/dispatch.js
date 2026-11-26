@@ -187,6 +187,24 @@ const UG_DISPATCH = (function () {
     return target.dispatches;
   }
 
+  /* the GPS trail (migration 091) of each open assignment, for the route map */
+  async function loadTracks() {
+    const c = client();
+    const target = state.data;
+    if (!c || !target.unit) return;
+    const ids = (target.dispatches || []).filter((d) => d.last_lat != null && !['done', 'declined'].includes(d.dispatch_status))
+      .map((d) => d.id).slice(0, 30);
+    if (!ids.length) { target.tracks = {}; return; }
+    try {
+      const { data, error } = await c.from('dispatch_track_points').select('dispatch_id,lat,lng')
+        .in('dispatch_id', ids).order('recorded_at', { ascending: true }).limit(4000);
+      if (error || target !== state.data) return;
+      const out = {};
+      (data || []).forEach((p) => { (out[p.dispatch_id] = out[p.dispatch_id] || []).push([p.lat, p.lng]); });
+      target.tracks = out;
+    } catch (e) { }
+  }
+
   async function loadEvents() {
     const c = client();
     const target = state.data;
@@ -266,7 +284,7 @@ const UG_DISPATCH = (function () {
       if (target !== state.data) return;
       const results = await Promise.allSettled([
         loadEquipment(), loadPersonnel(), loadDispatches().then(() => {
-          if (target === state.data) return loadEvents();
+          if (target === state.data) return Promise.all([loadEvents(), loadTracks()]);
         }),
         loadRequests(), loadDirectory(), loadNotifications(), loadHelpRequests(), loadAcceptingHospitals(),
         ...(target.unit?.unit_type === 'Hospital' ? [loadNotices(), loadCapacity()] : [])
@@ -491,6 +509,8 @@ const UG_DISPATCH = (function () {
           if (res && res.status && res.status !== d.dispatch_status) changed = true;
           d.last_lat = fix.lat; d.last_lng = fix.lng; d.last_accuracy = fix.accuracy;
           d.last_loc_at = new Date(fix.at).toISOString();
+          const trails = (state.data.tracks = state.data.tracks || {});
+          (trails[d.id] = trails[d.id] || []).push([fix.lat, fix.lng]);
           if (res && res.distance_m != null) d._distance = res.distance_m;
         } catch (e) { track.error = e.message || ''; }
       }
@@ -590,13 +610,15 @@ const UG_DISPATCH = (function () {
 
   /* ----------------------------------------------------- the desktop frame layout */
   const DNAV = [
+    /* the live job first (incoming dispatches, help requests, hospital
+       intake), then the unit's own records, then insight and settings */
     ['dispatch',  T('nav.dispatch'), 'truck'],
+    ['requests',  T('nav.requests'),      'inbox'],
+    ['hospital',  T('nav.hospital'),              'shelter', 'Hospital'],
     ['equipment', T('nav.equipment'), 'shield'],
     ['roster',    T('nav.roster'),       'users'],
-    ['hospital',  T('nav.hospital'),              'shelter', 'Hospital'],
-    ['requests',  T('nav.requests'),      'inbox'],
-    ['analytics', T('nav.unit-analytics'),        'layers'],
     ['contacts',  T('nav.contacts'),             'phone'],
+    ['analytics', T('nav.unit-analytics'),        'layers'],
     ['notifications', T('nav.notifications'),    'bell'],
     ['dp-settings', 'Settings',                   'settings'],
   ];
@@ -778,6 +800,13 @@ const UG_DISPATCH = (function () {
     const events = (state.data.events || []).filter((e) => e.dispatch_id === d.id);
     const team = d.team;
     const status = d.dispatch_status;
+    /* route to the incident: this unit's car, the road it drove (solid) and
+       the road ahead (faint), the SOS pin for an SOS (js/map.js drawTracks) */
+    const trackMap = (UG_GEO.isNum(r.lat) && UG_GEO.isNum(r.lng) && status !== 'done' && status !== 'declined')
+      ? card('<div class="ug-col" style="gap:10px"><div style="font-size:14px;font-weight:700">Route to the incident</div>' +
+          '<div class="ug-map dp-trackmap" data-map="detail" data-response-report="' + esc(r.id || d.report_id || '') + '" data-track-dispatch="' + esc(d.id) + '">' + U.mapSVG({}) + '</div>' +
+          '<p class="sos-mapkey"><span><i class="is-done"></i>Road driven</span><span><i class="is-ahead"></i>Road ahead</span></p></div>')
+      : '';
 
     const STEP = {
       sent: ['acknowledged', 'Acknowledge dispatch'],
@@ -904,8 +933,10 @@ const UG_DISPATCH = (function () {
       (isOpen && Number.isFinite(r.lat) && Number.isFinite(r.lng) ?
         '<a class="ug-btn ug-btn--sm" target="_blank" rel="noopener noreferrer" href="' +
         esc(UG_GEO.wazeUrl(r.lat, r.lng)) + '">' + I('route', 14) + 'Directions to incident</a>' : '') +
-      (isOpen && d.report && (r.lat == null || r.lng == null)
-        ? '<p class="ug-note">' + esc(r.location_note || 'No GPS location. Confirm the incident address with the duty officer before traveling.') + '</p>' : '') +
+      /* no live location: where to go instead (registered home, a landmark
+         from the sender or an official; migration 092), even with a pin */
+      (isOpen && d.report && (r.lat == null || r.lng == null || r.location_note)
+        ? '<p class="ug-note">' + I('pin', 13) + ' ' + esc(r.location_note || 'No GPS location. Confirm the incident address with the duty officer before traveling.') + '</p>' : '') +
       (!d.report ? '<p class="ug-note">Incident details are unavailable. Contact the duty officer to confirm the report.</p>' : '') +
       ((next || canFinish) ? '<div class="ug-rowf ug-gap8" style="gap:8px">' +
         '<input class="ug-in" type="text" data-act="dispatch-note" data-id="' + esc(d.id) + '" placeholder="' + (next === 'on_hold' ? 'Reason (required for On hold)' : 'Note (optional)') + '" style="flex:1;max-width:none">' +
@@ -943,7 +974,7 @@ const UG_DISPATCH = (function () {
           '<li class="' + (k === 0 ? 'is-last' : '') + '"><i></i><div><b>' + esc((e.action === 'sent' || e.action === 'dispatched' ? 'Dispatched' : STEP_WORD[e.action]) || stepLabel(e.action) || e.action) + '</b>' +
             '<small>' + esc([e.actor_name, absTime(e.created_at)].filter(Boolean).join(' · ')) + '</small>' +
             (e.note ? '<p>' + esc(e.note) + '</p>' : '') + '</div></li>').join('') + '</ol></section>' : '';
-      return '<div class="ug-col dpm-detail" data-dispatch-detail style="gap:14px">' + hero + (isOpenNow ? statusCard : '') + fieldPanel + hospitalBlock + roadBlock + tl + afterAction +
+      return '<div class="ug-col dpm-detail" data-dispatch-detail style="gap:14px">' + hero + (isOpenNow ? statusCard : '') + trackMap + fieldPanel + hospitalBlock + roadBlock + tl + afterAction +
         (d.dispatch_status === 'done' && !d.after_action ? card('<div class="ug-col" style="gap:8px"><div style="font-size:14px;font-weight:700">File an after-action report</div>' + afterActionForm(d) + '</div>') : '') +
       '</div>';
     }
@@ -960,6 +991,7 @@ const UG_DISPATCH = (function () {
           '<div class="ug-note" style="font-size:12px;white-space:pre-wrap;margin-top:6px">' + esc(d.instructions || '') + '</div></div>') +
         statusCard +
       '</div>' +
+      trackMap +
       fieldPanel +
       hospitalBlock +
       roadBlock +
@@ -1503,24 +1535,6 @@ const UG_DISPATCH = (function () {
      components/DispatchPortal.tsx): an orange rail of section icons on the
      left, the clock and the unit summary on top, then the section. Every
      section, action and query is this module's own. css/dispatch-portal.css */
-  /* The rail opens on hover; picking a section closes it at once, and it
-     stays closed until the pointer leaves the rail (the page re-renders on
-     navigation, so the flag lives here, outside the DOM). */
-  let railShut = false;
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest && e.target.closest('.dp-rail button');
-    if (!b) return;
-    railShut = true;
-    const r = b.closest('.dp-rail'); if (r) r.classList.add('is-shut');
-    try { b.blur(); } catch (err) { }
-  }, true);
-  document.addEventListener('mouseout', (e) => {
-    const r = e.target.closest && e.target.closest('.dp-rail');
-    if (!r || (e.relatedTarget && r.contains(e.relatedTarget))) return;
-    railShut = false;
-    document.querySelectorAll('.dp-rail.is-shut').forEach((x) => x.classList.remove('is-shut'));
-  });
-
   /* ---------------------------------------------------- phone layout (Nov 2026)
      Inspired by a food-delivery app: a greeting card, an orange "new
      dispatch" banner, the dispatches as order cards with Active / Completed,
@@ -1673,6 +1687,58 @@ const UG_DISPATCH = (function () {
       '</aside>';
   }
 
+  /* ------------------------------------------------ new dispatch pop-up
+     A new dispatch (an SOS first, in red) opens a pop-up over the page, not
+     only the alarm and a toast. Every dispatch still waiting for the unit is
+     listed, so several SOS at once all show. "Later" hides the ones on screen;
+     a new one brings the pop-up back. */
+  const popupHidden = new Set();
+  let popupShown = false;   /* it animates in once, not on every redraw */
+  const isSos = (d) => /SOS/.test(d.dispatched_by_name || '') || /^SOS\b/.test(String((d.report || {}).description || ''));
+  function newDispatchPopup() {
+    const waiting = (state.data.dispatches || []).filter((d) => d.dispatch_status === 'sent')
+      .sort((a, b) => Number(isSos(b)) - Number(isSos(a)) || Date.parse(b.dispatched_at || 0) - Date.parse(a.dispatched_at || 0));
+    if (!waiting.length || waiting.every((d) => popupHidden.has(d.id))) { popupShown = false; return ''; }
+    const enter = !popupShown;
+    popupShown = true;
+    const sos = waiting.filter(isSos).length;
+    const row = (d) => {
+      const info = dInfo(d);
+      return '<button class="dpa-row' + (isSos(d) ? ' is-sos' : '') + '" data-act="dispatch-alert-open" data-id="' + esc(d.id) + '">' +
+        '<span class="dpa-ico">' + I(isSos(d) ? 'sos' : info.icon, 18) + '</span>' +
+        '<span class="dpa-t"><b>' + (isSos(d) ? 'SOS · ' : '') + esc(info.name) + '</b>' +
+          '<small>' + esc([info.brgy ? 'Brgy. ' + info.brgy : '', UG_UTIL.relTime({ created_at: d.dispatched_at })].filter(Boolean).join(' · ')) + '</small></span>' +
+        '<span class="dpa-go">Open' + I('chevron', 14) + '</span></button>';
+    };
+    return '<div class="dpa-scrim" aria-hidden="true"></div>' +
+      '<div class="dpa' + (enter ? ' is-enter' : '') + '" role="alertdialog" aria-modal="true" aria-labelledby="dpa-h">' +
+        '<div class="dpa-head' + (sos ? ' is-sos' : '') + '"><span class="dpa-siren">' + I('alert', 22) + '</span>' +
+          '<div><b id="dpa-h">' + (sos ? (sos === 1 ? 'New SOS' : sos + ' SOS') : 'New dispatch') + '</b>' +
+          '<small>' + waiting.length + ' waiting for your unit</small></div></div>' +
+        '<div class="dpa-list">' + waiting.slice(0, 6).map(row).join('') + '</div>' +
+        (waiting.length > 6 ? '<p class="dpa-more">+' + (waiting.length - 6) + ' more in Incoming Dispatches</p>' : '') +
+        '<button class="dpa-later" data-act="dispatch-alert-later">Later</button>' +
+      '</div>';
+  }
+
+  /* the route map of one assignment (js/app.js responseModel): the incident
+     (or the SOS location), this unit's car with the trail it drove and, while
+     on the way, the road ahead. The sender's name is not shown to units. */
+  function trackModel(id) {
+    const d = (state.data.dispatches || []).find((x) => x.id === id);
+    const r = (d && d.report) || {};
+    if (!d || !UG_GEO.isNum(r.lat) || !UG_GEO.isNum(r.lng)) return null;
+    const incident = { uuid: r.id || d.report_id, id: r.code || '', lat: r.lat, lng: r.lng, sev: r.severity || 'warning',
+      hazard: dInfo(d).name, brgy: r.barangay || '', status: r.status || 'dispatched', corr: 0, location_note: r.location_note || '', desc: '' };
+    const units = UG_GEO.isNum(d.last_lat) && UG_GEO.isNum(d.last_lng) ? [{
+      id: d.id, lat: d.last_lat, lng: d.last_lng, team: d.team, name: (state.data.unit || {}).name || '',
+      statusLabel: STEP_WORD[d.dispatch_status] || d.dispatch_status, code: r.code || '', at: d.last_loc_at,
+      trail: (state.data.tracks || {})[d.id] || [], moving: ['acknowledged', 'en_route'].includes(d.dispatch_status), dest: [r.lat, r.lng]
+    }] : [];
+    const sos = isSos(d) ? [{ id: 'sos-' + d.id, lat: r.lat, lng: r.lng, name: '', kind: '', at: r.created_at }] : [];
+    return { incident, units, sos };
+  }
+
   function frame(st) {
     const session = st.session || {};
     const unit = state.data.unit;
@@ -1688,7 +1754,6 @@ const UG_DISPATCH = (function () {
     const crew = state.data.personnel || [];
     const gear = state.data.equipment || [];
     const overdue = gear.filter((r) => !r.last_checked_at || (Date.now() - Date.parse(r.last_checked_at)) > 86400000).length;
-    const initial = esc(((session.name || '?').trim().charAt(0) || '?').toUpperCase());
     const nr = newest ? (newest.report || {}) : null;
     const phone = isPhone();
     window.__dpPhone = phone;
@@ -1716,21 +1781,18 @@ const UG_DISPATCH = (function () {
       (st.fixed ? ' style="width:' + st.w + 'px;height:' + st.h + 'px"' : '') + '>' +
       '<i class="dp-blob dp-blob--a" aria-hidden="true"></i><i class="dp-blob dp-blob--b" aria-hidden="true"></i>' +
       '<div class="dp-shell">' +
-        '<aside class="dp-rail' + (railShut ? ' is-shut' : '') + '">' +
-          '<button class="dp-logo" data-act="dispatch-nav" data-route="dispatch" aria-label="Go to incoming dispatches" title="Incoming Dispatches">' + U.brandMark(34) + '</button>' +
-          '<nav class="dp-nav" id="ug-dispatch-nav" aria-label="Dispatch sections">' +
-            '<div class="dp-meRow"><span class="dp-me" title="' + esc((session.name || '') + ' · ' + (session.scope || '')) + '">' + initial + '</span>' +
-              '<span class="dp-lbl dp-meT"><b>' + esc(session.name || 'Dispatch') + '</b><small>' + esc(unit ? unit.name : (session.title || 'Dispatch team')) + '</small></span></div>' +
-            '<span class="dp-sep" aria-hidden="true"></span>' +
-            visible.map((n) =>
-              '<button class="' + (route === n[0] ? 'is-on' : '') + '" data-act="dispatch-nav" data-route="' + n[0] + '" aria-label="' + esc(n[1]) + '"' + (route === n[0] ? ' aria-current="page"' : '') + '>' +
-                I(n[2], 22) + '<span class="dp-lbl">' + esc(n[1]) + '</span>' + (n[0] === 'notifications' && unread ? '<i class="dp-dot"></i>' : '') + '</button>').join('') +
-            '<span class="dp-sep dp-sep--b" aria-hidden="true"></span>' +
-            '<button class="dp-tool" data-act="dispatch-refresh" aria-label="' + esc(T('action.refresh')) + '" title="' + esc(T('action.refresh')) + '">' + I('wave', 20) + '<span class="dp-lbl">' + esc(T('action.refresh')) + '</span></button>' +
-            '<button class="dp-out" data-act="logout" aria-label="' + esc(T('action.signout')) + '" title="' + esc(T('action.signout')) + '">' + I('logout', 20) + '<span class="dp-lbl">' + esc(T('action.signout')) + '</span></button>' +
-            '<span class="dp-build" title="build">' + esc((typeof UG_CONFIG !== 'undefined' && UG_CONFIG.BUILD) || 'dev') + '</span>' +
-          '</nav>' +
-        '</aside>' +
+        /* the shared sidebar (js/rail.js), in the dispatch orange */
+        UG_RAIL.html({
+          theme: 'dispatch', id: 'ug-dispatch-nav', label: 'Dispatch sections',
+          brand: { attrs: ' data-act="dispatch-nav" data-route="dispatch"', label: 'Go to incoming dispatches', sub: unit ? unit.name : 'Dispatch' },
+          groups: [{ items: visible.map((n) => ({ attrs: ' data-act="dispatch-nav" data-route="' + n[0] + '"', icon: I(n[2], 20), label: n[1],
+            on: route === n[0], count: n[0] === 'notifications' ? unread : 0 })) }],
+          tools: [{ attrs: ' data-act="dispatch-refresh"', icon: I('wave', 20), label: T('action.refresh') }],
+          /* no header menu on the dispatch console, so the sidebar keeps Sign out */
+          account: true,
+          user: { initial: UG_RAIL.initial(session.name, 'D'), name: session.name || 'Dispatch team',
+            sub: unit ? unitTypeLabel(unit.unit_type) : (session.title || 'Dispatch team') }
+        }) +
         '<main class="dp-main">' +
           (phone
             ? '<div class="dp-phone dpm-top"><button class="dpm-brand" data-act="dispatch-nav" data-route="dispatch" aria-label="Go to Home">' + U.brandMark(26) +
@@ -1759,6 +1821,7 @@ const UG_DISPATCH = (function () {
           (phone ? mBar(st, route, unread) : '') +
         '</main>' +
       '</div>' +
+      newDispatchPopup() +
     '</div>';
   }
 
@@ -1813,6 +1876,11 @@ const UG_DISPATCH = (function () {
     'dispatch-eqf': (d) => { state.eqF = d.v; app().render(); },
     'dispatch-mtab': (d) => { state.mTab = d.v === 'done' ? 'done' : 'active'; app().render(); },
     'dispatch-open': (d) => openDispatch(d.id),
+    'dispatch-alert-open': (d) => { popupHidden.add(d.id); return openDispatch(d.id); },
+    'dispatch-alert-later': () => {
+      (state.data.dispatches || []).forEach((x) => { if (x.dispatch_status === 'sent') popupHidden.add(x.id); });
+      app().render();
+    },
     'dispatch-active': () => {
       const active = openDispatches();
       if (active.length === 1) return openDispatch(active[0].id);
@@ -2955,7 +3023,7 @@ const UG_DISPATCH = (function () {
 
   /* ----------------------------------------------------------------- exports */
   return {
-    state, frame, body, loadAll, loadRoute, openAlert, actions, signedOut,
+    state, frame, body, loadAll, loadRoute, openAlert, actions, signedOut, trackModel,
     DTITLES: (r) => DTITLES(r),
     /* 050 (Oct 25 2026): expose the equipment-management modals so the
        LGU + barangay Response Team screens (js/screens.admin.js + js/app.js)

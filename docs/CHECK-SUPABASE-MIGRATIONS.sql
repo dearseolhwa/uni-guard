@@ -218,7 +218,29 @@ with checks(sort_order, migration, installed, evidence) as (
       exists (select 1 from pg_trigger where tgrelid=to_regclass('public.sos_log') and tgname='sos_record_super_admin_notice' and tgenabled in ('O','A')) and
       exists (select 1 from pg_trigger where tgrelid=to_regclass('public.reports') and tgname='incident_record_super_admin_notice' and tgenabled in ('O','A')) and
       exists (select 1 from pg_trigger where tgrelid=to_regclass('public.notifications') and tgname='notifications_skip_super_admin_duty' and tgenabled in ('O','A')),
-      'Super Admin incident history and oversight notifications')
+      'Super Admin incident history and oversight notifications'),
+    (90, '090_resident_ack_notifications.sql',
+      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.report_dispatches')
+              and tgname='report_dispatches_notify_reporter' and tgenabled in ('O','A')),
+      'Residents told when a team acknowledges; old SOS stop asking for receipts'),
+    (91, '091_dispatch_track_points.sql',
+      to_regclass('public.dispatch_track_points') is not null and
+      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.report_dispatches')
+              and tgname='report_dispatches_track_point' and tgenabled in ('O','A')),
+      'Responding team trails recorded for the tracking maps'),
+    (92, '092_sos_location_fallback.sql',
+      to_regprocedure('public.update_sos_location(uuid,double precision,double precision,double precision,text)') is not null and
+      to_regprocedure('public.set_my_home(text,text,double precision,double precision)') is not null,
+      'SOS location fallback: landmark, registered home and later updates'),
+    (93, '093_super_admin_sos_read_only.sql',
+      exists (select 1 from pg_proc where oid = to_regprocedure('public.update_sos_status(uuid,text)')
+              and position('Super Admin follows them' in prosrc) > 0),
+      'Duty officers answer SOS; the Super Admin follows them'),
+    (94, '094_lgu_hotline_management.sql',
+      exists (select 1 from pg_policies where schemaname='public' and tablename='emergency_hotlines'
+              and policyname='hotlines_write' and qual in ('is_lgu()', 'public.is_lgu()')
+              and with_check in ('is_lgu()', 'public.is_lgu()')),
+      'LGU staff can manage the official hotline directory')
 )
 select migration,
        case when installed then 'INSTALLED' else 'MISSING' end as status,
@@ -317,36 +339,53 @@ with current_state as (
     to_regprocedure('public.admin_incident_records(text,text,timestamptz,uuid)') is not null and
       exists (select 1 from pg_trigger where tgrelid=to_regclass('public.sos_log') and tgname='sos_record_super_admin_notice' and tgenabled in ('O','A')) and
       exists (select 1 from pg_trigger where tgrelid=to_regclass('public.reports') and tgname='incident_record_super_admin_notice' and tgenabled in ('O','A')) and
-      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.notifications') and tgname='notifications_skip_super_admin_duty' and tgenabled in ('O','A')) as has_089
+      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.notifications') and tgname='notifications_skip_super_admin_duty' and tgenabled in ('O','A')) as has_089,
+    exists (select 1 from pg_trigger where tgrelid=to_regclass('public.report_dispatches')
+              and tgname='report_dispatches_notify_reporter' and tgenabled in ('O','A')) as has_090,
+    to_regclass('public.dispatch_track_points') is not null and
+      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.report_dispatches')
+              and tgname='report_dispatches_track_point' and tgenabled in ('O','A')) as has_091,
+    to_regprocedure('public.update_sos_location(uuid,double precision,double precision,double precision,text)') is not null and
+      to_regprocedure('public.set_my_home(text,text,double precision,double precision)') is not null as has_092,
+    exists (select 1 from pg_proc where oid = to_regprocedure('public.update_sos_status(uuid,text)')
+            and position('Super Admin follows them' in prosrc) > 0) as has_093,
+    exists (select 1 from pg_policies where schemaname='public' and tablename='emergency_hotlines'
+            and policyname='hotlines_write' and qual in ('is_lgu()', 'public.is_lgu()')
+            and with_check in ('is_lgu()', 'public.is_lgu()')) as has_094
 )
 select case
   when has_067 and not has_relief_foundation then 'STOP: relief security or publication evidence is missing. Review the listed relief milestones.'
   when not has_067 then 'STOP: the database is behind 067 or has gaps. Share the full results before applying the update.'
   when not has_045 then 'STOP: the Super Admin improvements from 045 are missing. Review the full milestone results.'
-  when not has_068 then 'NEXT: apply 068, then continue in filename order through 089.'
-  when not has_069 then 'NEXT: apply 069, then continue in filename order through 089.'
-  when not has_070 then 'NEXT: apply 070, then continue in filename order through 089.'
-  when not has_071 then 'NEXT: apply 071, then continue in filename order through 089.'
-  when not has_072 then 'NEXT: apply 072, then continue in filename order through 089.'
-  when not has_073 then 'NEXT: apply 073, then continue in filename order through 089.'
-  when not has_074 then 'NEXT: apply 074, then 075 through 089.'
+  when not has_068 then 'NEXT: apply 068, then continue in filename order through 094.'
+  when not has_069 then 'NEXT: apply 069, then continue in filename order through 094.'
+  when not has_070 then 'NEXT: apply 070, then continue in filename order through 094.'
+  when not has_071 then 'NEXT: apply 071, then continue in filename order through 094.'
+  when not has_072 then 'NEXT: apply 072, then continue in filename order through 094.'
+  when not has_073 then 'NEXT: apply 073, then continue in filename order through 094.'
+  when not has_074 then 'NEXT: apply 074, then 075 through 094.'
   when not has_074_protection then 'STOP: stock write permissions or Realtime publication are incomplete. Review migration 074.'
-  when not has_075 then 'READY: apply 075 through 089.'
-  when not has_076 then 'READY: apply 076 through 089.'
-  when not has_077 then 'READY: apply 077 through 089.'
-  when not has_078 then 'READY: apply 078 through 089.'
-  when not has_079 then 'READY: apply 079 through 089.'
-  when not has_080 then 'READY: apply 080 through 089.'
-  when not has_081 then 'READY: apply 081 through 089.'
-  when not has_082 then 'READY: apply 082 through 089.'
-  when not has_083 then 'READY: apply 083 through 089.'
-  when not has_084 then 'READY: apply 084 through 089.'
-  when not has_085 then 'READY: apply 085 through 089.'
-  when not has_086 then 'READY: apply 086 through 089.'
-  when not has_087 then 'READY: apply 087 through 089.'
-  when not has_088 then 'READY: apply 088 through 089.'
-  when not has_089 then 'READY: apply 089.'
-  else 'CURRENT: schema features through 089 are installed.'
+  when not has_075 then 'READY: apply 075 through 094.'
+  when not has_076 then 'READY: apply 076 through 094.'
+  when not has_077 then 'READY: apply 077 through 094.'
+  when not has_078 then 'READY: apply 078 through 094.'
+  when not has_079 then 'READY: apply 079 through 094.'
+  when not has_080 then 'READY: apply 080 through 094.'
+  when not has_081 then 'READY: apply 081 through 094.'
+  when not has_082 then 'READY: apply 082 through 094.'
+  when not has_083 then 'READY: apply 083 through 094.'
+  when not has_084 then 'READY: apply 084 through 094.'
+  when not has_085 then 'READY: apply 085 through 094.'
+  when not has_086 then 'READY: apply 086 through 094.'
+  when not has_087 then 'READY: apply 087 through 094.'
+  when not has_088 then 'READY: apply 088 through 094.'
+  when not has_089 then 'READY: apply 089 through 094.'
+  when not has_090 then 'READY: apply 090 through 094.'
+  when not has_091 then 'READY: apply 091 through 094.'
+  when not has_092 then 'READY: apply 092 through 094.'
+  when not has_093 then 'READY: apply 093 through 094.'
+  when not has_094 then 'READY: apply 094.'
+  else 'CURRENT: schema features through 094 are installed.'
 end as recommendation
 from current_state;
 

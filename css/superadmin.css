@@ -58,41 +58,7 @@ body:has(.ug-sa) { background: #E4E6EE !important; }
 }
 @media (min-width: 640px) { .ug-sa .sa-frame { border-radius: 26px; } }
 
-/* ------------------------------------------------------------- sidebar */
-.ug-sa .sa-side { display: none; width: 270px; flex: none; flex-direction: column; background: #fff; padding: 28px 24px; overflow-y: auto; }
-@media (min-width: 1024px) { .ug-sa .sa-side { display: flex; } }
-.ug-sa .sa-logo { display: flex; align-items: center; gap: 8px; }
-.ug-sa .sa-logo span { font-size: 20px; font-weight: 800; letter-spacing: -0.025em; color: #171717; line-height: 1; }
-.ug-sa .sa-side-title { margin-top: 24px; font-size: 14px; font-weight: 700; color: #262626; line-height: 1.25; }
-.ug-sa .sa-side-nav { margin: 16px -12px 0; display: flex; flex-direction: column; gap: 2px; }
-.ug-sa .sa-side-link { width: 100%; height: 40px; padding: 0 12px; border-radius: 12px; display: flex; align-items: center; gap: 12px;
-  font-size: 13px; font-weight: 600; color: #404040; }
-.ug-sa .sa-side-link:hover { background: #FFF6DB; color: #8A5A00; }
-.ug-sa .sa-side-ico { color: #A3A3A3; }
-.ug-sa .sa-side-arrow { color: #D4D4D4; }
-.ug-sa .sa-side-link:hover .sa-side-ico, .ug-sa .sa-side-link:hover .sa-side-arrow { color: #C98A0B; }
-.ug-sa .sa-badge { min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #F28C0F; color: #fff; font-size: 11px; font-weight: 700;
-  display: flex; align-items: center; justify-content: center; }
-.ug-sa .sa-side-label { margin-top: 28px; padding-top: 24px; border-top: 1px solid #F5F5F5; display: flex; align-items: center; justify-content: space-between;
-  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; color: #A3A3A3; }
-.ug-sa .sa-side-label .sa-num { font-size: 12px; letter-spacing: normal; color: #737373; }
-.ug-sa .sa-roles { margin-top: 16px; display: flex; flex-direction: column; gap: 16px; }
-.ug-sa .sa-role-row { width: 100%; display: block; }
-.ug-sa .sa-role-top { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #525252; }
-.ug-sa .sa-role-row:hover .sa-side-ico { color: #C98A0B; }
-.ug-sa .sa-role-n { font-size: 12px; font-weight: 600; color: #737373; }
-.ug-sa .sa-bar { margin: 8px 0 0 28px; display: block; height: 4px; border-radius: 999px; background: #F5F5F5; overflow: hidden; }
-.ug-sa .sa-bar span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(to right, #F6C445, #F2A50F); }
-.ug-sa .sa-side-foot { margin-top: auto; padding-top: 32px; flex: none; }
-.ug-sa .sa-signout { width: 100%; height: 40px; padding: 0 6px 0 16px; border-radius: 999px; display: flex; align-items: center; justify-content: space-between;
-  background: linear-gradient(to right, #F6C445, #F2A50F); color: #fff !important; font-size: 13px; font-weight: 700;
-  box-shadow: 0 8px 16px -10px rgba(242,165,15,.9); transition: all .2s; }
-.ug-sa .sa-signout:hover { background: linear-gradient(to right, #F2B93A, #E9950A); box-shadow: 0 10px 20px -10px rgba(233,149,10,.95); }
-.ug-sa .sa-signout:active { transform: scale(.98); }
-.ug-sa .sa-signout-ico { width: 28px; height: 28px; border-radius: 999px; background: rgba(255,255,255,.25); display: flex; align-items: center; justify-content: center; transition: background .2s; }
-.ug-sa .sa-signout:hover .sa-signout-ico { background: rgba(255,255,255,.35); }
-.ug-sa .sa-signout .sa-i { transition: transform .2s; }
-.ug-sa .sa-signout:hover .sa-i { transform: translateX(2px); }
+/* the sidebar is the shared one (css/rail.css, js/rail.js) */
 
 /* ------------------------------------------------------------- main + hero */
 .ug-sa .sa-main { flex: 1; min-width: 0; overflow-y: auto; }
@@ -100,24 +66,24 @@ body:has(.ug-sa) { background: #E4E6EE !important; }
 .ug-sa .sa-hero-top { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 8px; padding: 16px 16px 0; }
 @media (min-width: 640px) { .ug-sa .sa-hero-top { padding: 24px 32px 0; } }
 .ug-sa .sa-hero-mark { width: 32px; height: 32px; border-radius: 8px; background: rgba(255,255,255,.3); display: flex; align-items: center; justify-content: center; flex: none; }
-@media (min-width: 1024px) { .ug-sa .sa-hero-mark { display: none; } }
+@media (min-width: 768px) { .ug-sa .sa-hero-mark { display: none; } }
 .ug-sa .sa-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; flex: 1; }
 @media (min-width: 640px) { .ug-sa .sa-tabs { gap: 8px; } }
 .ug-sa .sa-tab { flex: none; height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 600; color: rgba(92,58,10,.75);
   display: inline-flex; align-items: center; gap: 4px; transition: color .15s, background .15s; }
 .ug-sa .sa-tab:hover { color: #3A2A08; }
 .ug-sa .sa-tab.is-on { background: #fff; color: #8A5A00; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
-@media (min-width: 1024px) { .ug-sa .sa-tab--side { display: none; } }
+@media (min-width: 768px) { .ug-sa .sa-tab--side { display: none; } }
 .ug-sa .sa-avatar { margin-left: auto; display: none; width: 36px; height: 36px; border-radius: 999px; background: rgba(255,255,255,.35); color: #3A2A08; font-weight: 700;
   align-items: center; justify-content: center; flex: none; }
 @media (min-width: 640px) { .ug-sa .sa-avatar { display: flex; } }
 .ug-sa .sa-hero-out { margin-left: auto; width: 36px; height: 36px; border-radius: 999px; background: rgba(255,255,255,.35); color: #3A2A08; display: flex; align-items: center; justify-content: center; flex: none; }
 @media (min-width: 640px) { .ug-sa .sa-hero-out { margin-left: 0; } }
-@media (min-width: 1024px) { .ug-sa .sa-hero-out { display: none; } }
+@media (min-width: 768px) { .ug-sa .sa-hero-out { display: none; } }
 /* phones and tablets: logo + sign out share the first row; the section tabs
    and the console shortcuts sit on their own row and scroll sideways instead
    of wrapping into a stack */
-@media (max-width: 1023.98px) {
+@media (max-width: 767.98px) {
   .ug-sa .sa-hero-mark { order: 1; }
   .ug-sa .sa-avatar { order: 2; }
   .ug-sa .sa-hero-out { order: 3; }
@@ -131,7 +97,7 @@ body:has(.ug-sa) { background: #E4E6EE !important; }
   .ug-sa .sa-tab--side { font-weight: 500; color: rgba(92,58,10,.6); }
   .ug-sa .sa-tab--side:first-of-type { margin-left: 4px; }
 }
-@media (min-width: 640px) and (max-width: 1023.98px) { .ug-sa .sa-tabs { margin: 0 -32px; padding: 2px 32px 6px; scroll-padding: 0 32px; } }
+@media (min-width: 640px) and (max-width: 767.98px) { .ug-sa .sa-tabs { margin: 0 -32px; padding: 2px 32px 6px; scroll-padding: 0 32px; } }
 
 .ug-sa .sa-hero-body { display: grid; grid-template-columns: 1fr; align-items: end; gap: 8px; padding: 24px 16px 0; }
 @media (min-width: 640px) { .ug-sa .sa-hero-body { padding: 32px 32px 0; } }
@@ -514,12 +480,12 @@ body:has(.ug-sa) { background: #E4E6EE !important; }
 /* audit F-19: previous rows stay visible, dimmed, while the next page loads */
 .ug-sa .sa-table.is-loading > .sa-acc-row { opacity: .5; pointer-events: none; transition: opacity .15s; }
 
-/* ------------------------------------------------- bottom navigation (<1024) */
+/* -------------------------------------------------- bottom navigation (<768) */
 /* Phones and tablets: the staff console's bottom bar (css/barangay.css .bg-pbar)
-   in the Super Admin's gold; it replaces the top tab row until the sidebar
-   appears at 1024px. */
+   in the Super Admin's gold, until the sidebar appears at 768px like every
+   other portal's. */
 .ug-sa .sa-pbar { display: none; }
-@media (max-width: 1023.98px) {
+@media (max-width: 767.98px) {
   .ug-sa .sa-tabs { display: none; }
   .ug-sa .sa-hero-top { padding-bottom: 4px; }
   /* room so the last card is never hidden behind the bar */
@@ -546,12 +512,12 @@ body:has(.ug-sa) { background: #E4E6EE !important; }
 }
 @media (prefers-reduced-motion: reduce) { .ug-sa .sa-pb-i, .ug-sa .sa-pb b { transition: none; } }
 
-/* ------------------------------------------- phone header + drawer (<1024) */
+/* -------------------------------------------- phone header + drawer (<768) */
 /* After the staff console header (css/barangay.css .bg-top): brand pill on
    the left (tap: account card with Sign out), notifications and menu on the
    right. Hidden once the sidebar appears. */
 .ug-sa .sa-mtop { display: none; }
-@media (max-width: 1023.98px) {
+@media (max-width: 767.98px) {
   .ug-sa .sa-hero-top { display: none; }
   .ug-sa .sa-mtop { display: flex; align-items: center; justify-content: space-between; gap: 12px;
     position: sticky; top: 0; z-index: 30; padding: calc(6px + env(safe-area-inset-top)) 16px 6px;
@@ -619,125 +585,6 @@ body:has(.ug-sa) { background: #E4E6EE !important; }
   .ug-sa .sa-pulse-inline { padding: 12px 16px; }
 }
 
-/* ---------------------------------------- the console's phone menu (tablets) */
-/* The Super Admin screen shows the staff console's menu drawer (js/barangay.js
-   drawer()) inside .sa-pm-host .ug-cmd. css/barangay.css styles it up to
-   767px; the Super Admin header keeps the menu up to 1023px, so the same
-   rules are repeated here for 768-1023px. */
-@media (min-width: 768px) and (max-width: 1023.98px) {
-  .ug-sa .sa-pm-host .bg-pm-scrim { display: block; position: fixed; inset: 0; z-index: 70; background: rgba(1,16,37,.45); opacity: 0; pointer-events: none; transition: opacity .3s; }
-  .ug-sa .sa-pm-host .bg-pm-scrim.is-open { opacity: 1; pointer-events: auto; }
-  .ug-sa .sa-pm-host .bg-pm { display: flex; flex-direction: column; position: fixed; top: 0; right: 0; bottom: 0; z-index: 71; width: 86%; max-width: 384px;
-    background: #fff; border-left: 1px solid rgba(126,160,197,.4); box-shadow: none;
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
-    transform: translateX(100%); visibility: hidden; transition: transform .3s ease-out, visibility 0s linear .3s, box-shadow .3s; }
-  .ug-sa .sa-pm-host .bg-pm.is-open { transform: none; visibility: visible; box-shadow: 0 25px 50px -12px rgba(0,0,0,.25); transition: transform .3s ease-out, visibility 0s, box-shadow .3s; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm { border-left-color: #E5E5E5; }
-  .ug-sa .sa-pm-host .bg-pm-h { flex: none; display: flex; align-items: center; gap: 12px; padding: 16px; border-bottom: 1px solid rgba(126,160,197,.25); }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-h { border-bottom-color: #F5F5F5; }
-  .ug-sa .sa-pm-host .bg-pm-av { width: 44px; height: 44px; flex: none; border-radius: 999px; display: grid; place-items: center; font-size: 18px; font-weight: 900; color: #fff;
-    background: #052659; box-shadow: 0 0 0 4px rgba(194,232,255,.7); }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-av { background: #18181B; box-shadow: 0 0 0 4px rgba(229,229,229,.8); }
-  .ug-sa .sa-pm-host .bg-pm-who { flex: 1; min-width: 0; }
-  .ug-sa .sa-pm-host .bg-pm-who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 900; color: #011025; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-who b { color: #171717; }
-  .ug-sa .sa-pm-host .bg-pm-tag { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .08em;
-    background: rgba(194,232,255,.6); color: #052659; border: 1px solid rgba(126,160,197,.5); }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-tag { background: #F5F5F5; color: #262626; border-color: #D4D4D4; }
-  .ug-sa .sa-pm-host .bg-pm-x { width: 40px; height: 40px; flex: none; border-radius: 999px; border: 0; display: grid; place-items: center; cursor: pointer;
-    color: #052659; background: rgba(194,232,255,.3); }
-  .ug-sa .sa-pm-host .bg-pm-x:active { background: rgba(194,232,255,.6); }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-x { color: #404040; background: #F5F5F5; }
-  .ug-sa .sa-pm-host .bg-pm-x svg { width: 20px; height: 20px; }
-  .ug-sa .sa-pm-host .bg-pm-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px; }
-  .ug-sa .sa-pm-host .bg-pm-g { margin: 0; padding: 12px 12px 6px; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #5482B4; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-g { color: #A3A3A3; }
-  .ug-sa .sa-pm-host .bg-pm-i { width: 100%; height: 48px; display: flex; align-items: center; gap: 14px; padding: 0 12px; border: 0; border-radius: 16px; background: none;
-    cursor: pointer; text-align: left; font: inherit; font-size: 15px; font-weight: 500; color: #011025; transition: background .15s; }
-  .ug-sa .sa-pm-host .bg-pm-i svg { width: 22px; height: 22px; flex: none; color: #052659; stroke-width: 1.8; }
-  .ug-sa .sa-pm-host .bg-pm-i span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ug-sa .sa-pm-host .bg-pm-i:active { background: rgba(194,232,255,.4); }
-  .ug-sa .sa-pm-host .bg-pm-i.is-on { font-weight: 700; background: #052659; color: #fff; }
-  .ug-sa .sa-pm-host .bg-pm-i.is-on svg { color: #fff; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-i { color: #262626; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-i svg { color: #404040; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-i:active { background: #F5F5F5; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-i.is-on { background: #18181B; color: #fff; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-i.is-on svg { color: #fff; }
-  .ug-sa .sa-pm-host .bg-pm-i em { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; font-style: normal; font-size: 11px; font-weight: 700;
-    line-height: 20px; text-align: center; background: #052659; color: #fff; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-i em { background: #18181B; }
-  .ug-sa .sa-pm-host .bg-pm-i em.is-sos { background: #B91C1C !important; }
-  .ug-sa .sa-pm-host .bg-pm-i.is-on em { background: #fff; color: #052659; }
-  .ug-sa .sa-pm-host .bg-pm-sup { flex: none; padding: 12px 12px 0; }
-  .ug-sa .sa-pm-host .bg-pm-sup button { width: 100%; height: 48px; border: 0; border-radius: 16px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 700; color: #fff;
-    background: linear-gradient(90deg, #F6C445, #F2A50F); }
-  .ug-sa .sa-pm-host .bg-pm-f { flex: none; padding: 12px; border-top: 1px solid rgba(126,160,197,.25); }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-f { border-top-color: #F5F5F5; }
-  .ug-sa .sa-pm-host .bg-pm-f button { width: 100%; height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 16px; cursor: pointer;
-    font: inherit; font-size: 14px; font-weight: 700; color: #052659; background: rgba(194,232,255,.25); border: 1px solid rgba(126,160,197,.4); }
-  .ug-sa .sa-pm-host .bg-pm-f button:active { background: rgba(194,232,255,.5); }
-  .ug-sa .sa-pm-host .bg-pm-f button svg { width: 16px; height: 16px; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-f button { color: #262626; background: #FAFAFA; border-color: #E5E5E5; }
-  .ug-sa .sa-pm-host .bg-pm { background: #F7F8FA; border-left: 0; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm { background: #FAFAFA; }
-  .ug-sa .sa-pm-host .bg-pm-h { padding: 20px 16px 14px; border-bottom: 0; }
-  .ug-sa .sa-pm-host .bg-pm-av { width: 46px; height: 46px; box-shadow: none !important; font-size: 18px; font-weight: 700; }
-  .ug-sa .sa-pm-host .bg-pm-who { display: flex; flex-direction: column; gap: 2px; }
-  .ug-sa .sa-pm-host .bg-pm-who b { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
-  .ug-sa .sa-pm-host .bg-pm-who small { font-size: 13px; color: #6B7F99; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-who small { color: #8A8A8A; }
-  .ug-sa .sa-pm-host .bg-pm-x, .ug-sa .sa-pm-host .ug-cmd .bg-pm-x { width: 36px; height: 36px; background: transparent; color: #6B7F99; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-x { color: #737373; }
-  .ug-sa .sa-pm-host .bg-pm-x:active { background: rgba(5,38,89,.06); }
-  .ug-sa .sa-pm-host .bg-pm-list { padding: 0 16px 16px; }
-  .ug-sa .sa-pm-host .bg-pm-list .bg-pm-g { margin: 0; padding: 20px 6px 8px; }
-  .ug-sa .sa-pm-host .bg-pm-list .bg-pm-g:first-child { padding-top: 6px; }
-  .ug-sa .sa-pm-host .bg-pm-card { background: #fff; border: 1px solid #ECEFF4; border-radius: 18px; overflow: hidden; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-card { border-color: #F0F0F0; }
-  .ug-sa .sa-pm-host .bg-pm-card .bg-pm-i { height: 50px; padding: 0 14px; gap: 12px; border-radius: 0; font-size: 15px; }
-  .ug-sa .sa-pm-host .bg-pm-card .bg-pm-i + .bg-pm-i { border-top: 1px solid #F1F3F7; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-card .bg-pm-i + .bg-pm-i { border-top-color: #F4F4F4; }
-  .ug-sa .sa-pm-host .bg-pm-card .bg-pm-i svg { width: 20px; height: 20px; }
-  .ug-sa .sa-pm-host .bg-pm-card .bg-pm-i:active { background: #F7F8FA; }
-  .ug-sa .sa-pm-host .bg-pm-card .bg-pm-i.is-on { background: #fff; color: #052659; font-weight: 700; }
-  .ug-sa .sa-pm-host .bg-pm-card .bg-pm-i.is-on svg { color: #052659; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-card .bg-pm-i.is-on { background: #fff; color: #171717; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-card .bg-pm-i.is-on svg { color: #171717; }
-  .ug-sa .sa-pm-host .bg-pm-card .bg-pm-i.is-on em { background: #052659; color: #fff; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-card .bg-pm-i.is-on em { background: #18181B; }
-  .ug-sa .sa-pm-host .bg-pm-chev { display: flex; flex: none; font-style: normal; }
-  .ug-sa .sa-pm-host .bg-pm-chev svg { width: 16px !important; height: 16px !important; color: #C3CBD6 !important; }
-  .ug-sa .sa-pm-host .bg-pm-f { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 0; display: flex; flex-direction: column; gap: 10px; }
-  .ug-sa .sa-pm-host .bg-pm-f button, .ug-sa .sa-pm-host .ug-cmd .bg-pm-f button { height: 48px; border: 0 !important; border-radius: 14px; background: #ECEFF4; color: #052659; font-weight: 600; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-f button { background: #F0F0F0; color: #262626; }
-  .ug-sa .sa-pm-host .bg-pm-f button:active { background: #E2E7EE; }
-  .ug-sa .sa-pm-host .bg-pm-f small { text-align: center; font-size: 11px; color: #A7B3C2; }
-  .ug-sa .sa-pm-host .ug-cmd .bg-pm-f small { color: #B5B5B5; }
-  .ug-sa .sa-pm-host .bg-pm-sup { padding: 12px 16px 0; }
-  .ug-sa .sa-pm-host .bg-pm-open { display: inline-flex; }
-  .ug-sa .sa-pm-host .bg-pm-open svg { width: 18px; height: 18px; }
-  .ug-sa .sa-pm-host .bg-pm { width: 88%; max-width: 400px; }
-  .ug-sa .sa-pm-host .bg-pm-h { padding: 22px 18px 16px; gap: 14px; }
-  .ug-sa .sa-pm-host .bg-pm-av { width: 52px; height: 52px; font-size: 20px; }
-  .ug-sa .sa-pm-host .bg-pm-who b { font-size: 18px; }
-  .ug-sa .sa-pm-host .bg-pm-who small { font-size: 14px; }
-  .ug-sa .sa-pm-host .bg-pm-x, .ug-sa .sa-pm-host .ug-cmd .bg-pm-x { width: 40px; height: 40px; }
-  .ug-sa .sa-pm-host .bg-pm-x svg { width: 22px; height: 22px; }
-  .ug-sa .sa-pm-host .bg-pm-list { padding: 0 16px 18px; }
-  .ug-sa .sa-pm-host .bg-pm-list .bg-pm-g { padding: 22px 6px 10px; font-size: 11.5px; }
-  .ug-sa .sa-pm-host .bg-pm-list .bg-pm-g:first-child { padding-top: 8px; }
-  .ug-sa .sa-pm-host .bg-pm-card { border-radius: 20px; }
-  .ug-sa .sa-pm-host .bg-pm-card .bg-pm-i { height: 58px; padding: 0 16px; gap: 14px; font-size: 16.5px; }
-  .ug-sa .sa-pm-host .bg-pm-card .bg-pm-i svg { width: 22px; height: 22px; }
-  .ug-sa .sa-pm-host .bg-pm-chev svg { width: 18px !important; height: 18px !important; }
-  .ug-sa .sa-pm-host .bg-pm-card .bg-pm-i em { min-width: 22px; height: 22px; line-height: 22px; font-size: 12px; }
-  .ug-sa .sa-pm-host .bg-pm-f { padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); }
-  .ug-sa .sa-pm-host .bg-pm-f button, .ug-sa .sa-pm-host .ug-cmd .bg-pm-f button { height: 54px; border-radius: 16px; font-size: 16px; }
-  .ug-sa .sa-pm-host .bg-pm-f button svg { width: 18px; height: 18px; }
-  .ug-sa .sa-pm-host .bg-pm-f small { font-size: 12px; }
-  .ug-sa .sa-pm-host .bg-pm-sup button { height: 54px; font-size: 15px; }
-}
 
 /* ------------------------------------------------------ notifications panel */
 .ug-sa .sa-mdot { position: absolute; top: 6px; right: 7px; width: 9px; height: 9px; border-radius: 999px; background: #A3A3A3; box-shadow: 0 0 0 2px #fff; }
@@ -785,14 +632,6 @@ body:has(.ug-sa) { background: #E4E6EE !important; }
 .ug-sa .sa-nt-full { width: 100%; height: 44px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px #EFE7D6; font-size: 13px; font-weight: 700; color: #8A5A00;
   display: flex; align-items: center; justify-content: center; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .ug-sa .sa-nt, .ug-sa .sa-nt-scrim { animation: none; } }
-
-/* open SOS on the Super Admin screen, tablets (768-1023px): the bottom bar is
-   shown here too, so the round SOS button and its sheet sit above it (phones
-   are handled in css/barangay.css) */
-@media (min-width: 768px) and (max-width: 1023.98px) {
-  .ug-sa .ug-sosx.is-min { top: auto !important; bottom: calc(112px + env(safe-area-inset-bottom)) !important; right: 16px !important; left: auto !important; }
-  .ug-sa .ug-sosx:not(.is-min) { bottom: calc(112px + env(safe-area-inset-bottom)) !important; }
-}
 
 /* Incident records use the existing activity rows and filters. */
 .ug-sa .sa-record-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }

@@ -240,11 +240,9 @@
     const prevRoute = (prev && prev.dataset && prev.dataset.route) || null;
     const top = prev ? prev.scrollTop : 0;
     const prevSide = q('.ug-side');
-    const prevDispatchNav = q('#ug-dispatch-nav');
+    const prevRailNav = q('.ug-rail .ugr-nav');
     const sideTop = prevSide ? prevSide.scrollTop : 0;
-    const dispatchTop = prevDispatchNav ? prevDispatchNav.scrollTop : 0;
-    const prevBgNav = q('.bg-nav > div');
-    const bgNavLeft = prevBgNav ? prevBgNav.scrollLeft : 0;
+    const railTop = prevRailNav ? prevRailNav.scrollTop : 0;
     const prevNear = q('.rw-rows--scroll');
     const nearTop = prevNear ? prevNear.scrollTop : 0;
     const openRelief = new Set(qa('[data-relief-disclosure][open]', root).map((el) => el.dataset.reliefDisclosure));
@@ -320,23 +318,9 @@
     if (newSide && sideTop) newSide.scrollTop = sideTop;
     const newNear = q('.rw-rows--scroll');
     if (newNear && nearTop) newNear.scrollTop = nearTop;
-    const newDispatchNav = q('#ug-dispatch-nav');
-    if (newDispatchNav && dispatchTop) newDispatchNav.scrollTop = dispatchTop;
-    /* barangay / LGU top nav: keep its sideways scroll, bring the current
-       section into view, and fade only the edges that hide more items */
-    const bgNav = q('.bg-nav > div');
-    if (bgNav) {
-      bgNav.style.scrollBehavior = 'auto';
-      bgNav.scrollLeft = bgNavLeft;
-      const on = bgNav.querySelector('.is-on');
-      if (on) {
-        const l = on.offsetLeft - bgNav.offsetLeft, r = l + on.offsetWidth;
-        if (l < bgNav.scrollLeft + 44) bgNav.scrollLeft = Math.max(0, l - 44);
-        else if (r > bgNav.scrollLeft + bgNav.clientWidth - 44) bgNav.scrollLeft = r - bgNav.clientWidth + 44;
-      }
-      bgNavFade(bgNav);
-      bgNav.style.scrollBehavior = '';
-    }
+    /* the shared sidebar (js/rail.js) keeps its scroll position */
+    const newRailNav = q('.ug-rail .ugr-nav');
+    if (newRailNav && railTop) newRailNav.scrollTop = railTop;
     if (focusField) {
       const el = q('[data-field="' + focusField + '"]');
       if (el && el.focus) {
@@ -400,19 +384,51 @@
   const UNIT_STATUS = { sent: 'Sent', acknowledged: 'Acknowledged', en_route: 'En route', on_scene: 'On scene',
     under_control: 'Under control', fire_out: 'Fire out', on_hold: 'On hold', transporting: 'Transporting',
     arrived_hospital: 'Arrived at hospital' };
+  /* a team's last GPS fix: live for 10 minutes (the car blinks), then a grey
+     "last known spot" up to 2 hours, then off every map, staff included. A
+     position that old would send someone to the wrong place; the team still
+     shows in the dispatch list with its status. */
+  const UNIT_LIVE_MS = 10 * 60 * 1000;
+  const UNIT_HIDE_MS = 2 * 60 * 60 * 1000;
+  /* a resident sees a team only on a report they are part of: one they filed,
+     one they confirmed, or the report behind their own SOS. Staff see all. */
+  function involvedIn(i) {
+    if (!S.session || S.session.role !== 'citizen') return true;
+    if (i.mine) return true;
+    if ((UG.DATA.myCorroborations || []).includes(i.uuid)) return true;
+    const me = S.session.id;
+    return (UG.DATA.sosLog || []).some((x) => x.report_id === i.uuid && (!x.user_id || !me || x.user_id === me));
+  }
   function respondingUnits(only) {
     const byReport = UG.DATA.dispatches || {};
     const units = UG.DATA.unitsById || {};
     const incs = only ? [only] : (UG.DATA.incidents || []);
+    const citizen = !!(S.session && S.session.role === 'citizen');
+    const now = Date.now();
     const out = [];
     incs.forEach((i) => {
-      if (['resolved', 'rejected'].includes(i.status)) return;
+      if (['resolved', 'rejected'].includes(i.status) || i.expired) return;
+      if (!only && !involvedIn(i)) return;
       (byReport[i.uuid] || []).forEach((d) => {
         if (d.last_lat == null || d.last_lng == null) return;
         if (d.dispatch_status === 'done' || d.dispatch_status === 'declined') return;
+        const age = d.last_loc_at ? now - new Date(d.last_loc_at).getTime() : Infinity;
+        /* no GPS for over 2 hours (or never): leave it off the map */
+        if (age > UNIT_HIDE_MS) return;
+        const going = ['acknowledged', 'en_route'].includes(d.dispatch_status);
+        const fresh = age <= UNIT_LIVE_MS;
         out.push({ id: d.id, lat: d.last_lat, lng: d.last_lng, team: d.team, name: (units[d.unit_id] || {}).name || '',
-          statusLabel: UNIT_STATUS[d.dispatch_status] || d.dispatch_status, code: i.id, at: d.last_loc_at,
-          eta: d.eta && ['sent', 'acknowledged', 'en_route'].includes(d.dispatch_status)
+          statusLabel: UNIT_STATUS[d.dispatch_status] || d.dispatch_status, status: d.dispatch_status, code: i.id, report: i.uuid || i.id,
+          at: d.last_loc_at, citizen: citizen,
+          /* live = on the way and sending GPS now: it blinks. stale = still
+             assigned but quiet for a while; lost = quiet for hours */
+          moving: going && fresh,
+          stale: !fresh,
+          /* the response tracking line (js/map.js drawTracks): the trail it
+             drove (migration 091) and, while on the way, the road ahead */
+          trail: (UG.DATA.tracks || {})[d.id] || [],
+          dest: UG_GEO.isNum(i.lat) && UG_GEO.isNum(i.lng) ? [i.lat, i.lng] : null,
+          eta: fresh && d.eta && ['sent', 'acknowledged', 'en_route'].includes(d.dispatch_status)
             ? new Date(d.eta).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '' });
       });
     });
@@ -445,25 +461,76 @@
     } catch (e) { }
   }
 
-  function fitResponseMap(incident) {
+  /* the pin of the resident who sent the SOS behind this report (none for an
+     ordinary report). Staff see the sender's name; it is the resident's own. */
+  function sosPinsFor(incident) {
+    if (!incident) return [];
+    /* a closed or expired SOS no longer marks the map; the report's own pin
+       shows in its place */
+    if (['resolved', 'rejected'].includes(incident.status) || incident.expired) return [];
+    const KIND = { medical: 'Medical', fire: 'Fire', crime: 'Crime / violence', rescue: 'Rescue', other: 'Other' };
+    const row = (UG.DATA.sosLog || []).find((x) => x.report_id === incident.uuid);
+    if (row && (row.expired || row.status === 'resolved')) return [];
+    if (row && UG_GEO.isNum(row.lat) && UG_GEO.isNum(row.lng)) {
+      return [{ id: row.id, lat: row.lat, lng: row.lng, name: S.role === 'citizen' ? 'you' : (row.profile_name || ''), kind: KIND[row.kind] || '', at: row.created_at }];
+    }
+    if ((incident.is_sos || row) && UG_GEO.isNum(incident.lat) && UG_GEO.isNum(incident.lng)) {
+      return [{ id: 'sos-' + incident.uuid, lat: incident.lat, lng: incident.lng, name: '', kind: '', at: incident.created_at }];
+    }
+    return [];
+  }
+  /* what a tracking map shows: the incident, its teams and any SOS pin. The
+     map names its report (data-response-report) or, on the dispatch portal,
+     its assignment (data-track-dispatch, js/dispatch.js trackModel). */
+  function responseModel(el) {
+    if (el.dataset.trackDispatch && typeof UG_DISPATCH !== 'undefined' && UG_DISPATCH.trackModel) return UG_DISPATCH.trackModel(el.dataset.trackDispatch);
+    const inc = Repo.findReport(el.dataset.responseReport || S.openId);
+    return inc ? { incident: inc, units: respondingUnits(inc), sos: sosPinsFor(inc) } : null;
+  }
+
+  function fitResponseMap(incident, units) {
     const map = MapView.getMap();
     if (!map || !incident) return;
-    const points = [incident, ...respondingUnits(incident)].filter((point) =>
+    const teams = units || respondingUnits(incident);
+    const points = [incident, ...teams].filter((point) =>
       Number.isFinite(point.lat) && Number.isFinite(point.lng)).map((point) => [point.lat, point.lng]);
-    if (points.length) map.fitBounds(points, { padding: [36, 36], maxZoom: 16 });
+    /* the whole response: where each trail began, the cars and the incident */
+    teams.forEach((u) => { if (u.trail && u.trail[0]) points.push(u.trail[0]); });
+    if (points.length) map.fitBounds(points, { paddingTopLeft: [36, 36], paddingBottomRight: [36, 56], maxZoom: 16 });
   }
 
   async function mountMaps() {
     const live = q('[data-map="live"]');
     const detail = q('[data-map="detail"]');
     const report = q('[data-map="report-pin"]');
+    const homePin = q('[data-map="home-pin"]');
+    if (homePin) {
+      /* Settings › Home address: the draggable home pin. A drop only stores
+         the spot (no redraw, which would rebuild the map under the finger). */
+      const key = 'home-pin:' + homePin.dataset.lat + ',' + homePin.dataset.lng;
+      if (homePin.dataset.mounted !== key) {
+        homePin.dataset.mounted = key;
+        homePin.innerHTML = '';
+        await MapView.mount(homePin, {
+          reportPin: { lat: Number(homePin.dataset.lat), lng: Number(homePin.dataset.lng) }, zoom: 17,
+          onPinDrop: (lat, lng) => {
+            S.homePin = { lat: lat, lng: lng };
+            homePin.dataset.lat = lat; homePin.dataset.lng = lng; homePin.dataset.mounted = 'home-pin:' + lat + ',' + lng;
+            const c = q('[data-home-coords]');
+            if (c) c.textContent = UG_GEO.fmt(lat, lng);
+          }
+        });
+      }
+      return;
+    }
     if (!live && !detail && !report) return;
 
     const targets = [];
     if (live) targets.push({ el: live, key: 'live', centers: true });
-    if (detail && S.openId) {
-      const inc = Repo.findReport(S.openId);
-      if (inc) targets.push({ el: detail, key: 'detail:' + inc.uuid, only: inc, tracking: !!detail.dataset.responseReport });
+    if (detail && (S.openId || detail.dataset.responseReport || detail.dataset.trackDispatch)) {
+      const model = responseModel(detail);
+      if (model) targets.push({ el: detail, key: 'detail:' + model.incident.uuid, only: model.incident, model: model,
+        tracking: !!(detail.dataset.responseReport || detail.dataset.trackDispatch) });
     }
     if (report) {
       /* the citizen report form's mini drag-to-adjust pin */
@@ -493,11 +560,11 @@
         if (t.el.dataset.mounted === t.key) {
           /* already showing: move the responding teams in place */
           if (MapView.owns(t.el)) {
-            const teams = respondingUnits(t.only);
-            MapView.setResponse(t.only, teams);
+            const teams = t.model.units;
+            MapView.setResponse(t.only, teams, t.model.sos);
             if (t.tracking && teams.length && t.el.dataset.hasTeamFix !== 'true') {
               t.el.dataset.hasTeamFix = 'true';
-              if (!MapView.hasOpenPopup()) fitResponseMap(t.only);
+              if (!MapView.hasOpenPopup()) fitResponseMap(t.only, teams);
             }
           }
           continue;
@@ -506,14 +573,15 @@
         t.el.innerHTML = '';
         await MapView.mount(t.el, {
           incidents: [t.only],
-          units: t.only ? respondingUnits(t.only) : [],
+          units: t.model.units,
+          sos: t.model.sos,
           relief: t.tracking ? [] : UG.DATA.relief || [],
           roadStatus: t.tracking ? [] : UG.DATA.roadStatus || [],
           fit: t.tracking,
           tracking: t.tracking,
           zoom: 15
         });
-        if (t.tracking && respondingUnits(t.only).length) t.el.dataset.hasTeamFix = 'true';
+        if (t.tracking && t.model.units.length) t.el.dataset.hasTeamFix = 'true';
         MapView.invalidate();
         continue;
       }
@@ -730,6 +798,19 @@
     }
   }
 
+  /* once per sign-in: after the data has loaded, say how many notifications
+     are waiting, so they are not missed behind the bell */
+  function announceUnread(session) {
+    let tries = 0;
+    const check = () => {
+      if (!S.session || S.session.id !== session.id) return;
+      if (!Repo.state.hasSynced && ++tries < 30) { setTimeout(check, 500); return; }
+      const n = (UG.DATA.notifications || []).filter((x) => x.unread).length;
+      if (n) toast('You have ' + n + ' unread notification' + (n === 1 ? '' : 's') + ' · tap the bell to see them', 'info');
+    };
+    setTimeout(check, 1500);
+  }
+
   async function bootstrapData() {
     const owner = S.session;
     if (!Repo.state.hasSynced) {
@@ -853,7 +934,7 @@
     if (role === 'citizen' && staffRoutes.has(route)) return 'home';
     return route;
   }
-  const go = (route) => { route = guardRoute(route); S.route = route; S.openId = null; setHash(route); };
+  const go = (route) => { route = guardRoute(route); S.route = route; S.openId = null; S.notifPanel = false; setHash(route); };
 
   /* ---------------------------------------------------- console navigation */
   /* The console navigation is a drawer behind a three bar button. Closed by
@@ -993,6 +1074,7 @@
     toast(message || ('Signed in as ' + (session.title || UG_WEB.ROLE_INFO[session.role].label) + ' · ' + session.scope), 'prepared');
     render();
     bootstrapData();
+    announceUnread(session);
     refreshQueuedList().catch(() => {});
     UG_PWA.refreshQueueCount();
     autoPush(false);
@@ -1009,6 +1091,8 @@
     return roles.indexOf(S.session.role) !== -1;
   }
   const isSuperAdmin = () => !!(S.session && S.session.role === 'lgu_ldrrmc' && S.session.superAdmin);
+  /* LGU staff (the Super Admin included) manage the hotline directory directly (migration 094) */
+  const canManageHotlines = () => !!(S.session && S.session.role === 'lgu_ldrrmc');
 
   /* ------------------------------------------------------- barangay combo */
   /* Helpers for the custom Barangay picker. The DOM is recreated on every
@@ -1102,6 +1186,20 @@
 
   /* ------------------------------------------------------------ auth actions */
   const AUTH_ACTIONS = {
+    /* sign-up: pin the home at the current location (optional, migration 092) */
+    'signup-home-pin': async (d) => {
+      const f = S.auth.form || (S.auth.form = {});
+      if (d.v === 'clear') { f.homeLat = null; f.homeLng = null; render(); return; }
+      if (S.auth.homeLocating) return;
+      S.auth.homeLocating = true; render();
+      try {
+        const pos = await UG_FEATURES.locate();
+        if (pos && UG_GEO.isNum(pos.lat) && UG_GEO.isNum(pos.lng)) { f.homeLat = pos.lat; f.homeLng = pos.lng; }
+      } catch (e) {
+        toast('Location is off or blocked. You can add the pin later in Settings.', 'warning');
+      }
+      S.auth.homeLocating = false; render();
+    },
     'auth-go': (d, el) => {
       S.auth.screen = d.to || 'signin';
       S.auth.error = ''; S.auth.notice = ''; S.auth.phoneError = '';
@@ -1211,6 +1309,7 @@
       const phone = UG_UTIL.normalisePhone(f.phone);
       if (!phone) { S.auth.phoneError = 'Use a Philippine mobile number, for example 0917 123 4567.'; return render(); }
       if (!f.barangay_id) { S.auth.error = 'Select your barangay.'; return render(); }
+      if (String(f.homeAddress || '').trim().length < 4) { S.auth.error = 'Enter your home address (house no., street or purok), so responders can find you if your location is off.'; return render(); }
       if (!f.password || f.password.length < 8) { S.auth.error = 'Use at least 8 characters for the password.'; return render(); }
       if (f.password !== f.confirm) { S.auth.error = 'The two passwords do not match.'; return render(); }
       if (!S.auth.consent) { S.auth.error = 'Consent to the Privacy Notice is required to create an account.'; return render(); }
@@ -1220,7 +1319,9 @@
       try {
         const res = await Auth.signUp({
           fullName: UG_UTIL.joinName(f.lastName, f.firstName), email: f.email.trim(), phone: phone,
-          barangayId: f.barangay_id, barangay: brgy ? brgy.name : '', password: f.password
+          barangayId: f.barangay_id, barangay: brgy ? brgy.name : '', password: f.password,
+          homeAddress: String(f.homeAddress || '').trim(), homeLandmark: String(f.homeLandmark || '').trim(),
+          homeLat: f.homeLat == null ? null : f.homeLat, homeLng: f.homeLng == null ? null : f.homeLng
         });
         S.auth.loading = false;
         if (res && res.needsConfirmation) {
@@ -2046,6 +2147,7 @@
       render();
     },
     'open-road-detail': (d) => { UG_ROADWORK.roadDetailModal(d.id, S); },
+    'open-roadwork': (d) => { if (!UG_ROADWORK.roadWorkModal(d.id)) toast('This road work post has ended.', 'info'); },
 
     'rw-manual-pin': () => {
       /* replaced the single-line "Latitude, longitude" prompt with a proper
@@ -2167,6 +2269,13 @@
     'sev-filter': (d) => { S.sevFilter = d.v; render(); },
     'inc-brgy-clear': () => { S.incBrgyFilter = 'All'; render(); },
     'inc-hazard-clear': () => { S.incHazardFilter = 'All'; render(); },
+    /* a hazard on the staff Home card: the incident queue filtered to it */
+    'inc-hazard-open': (d) => {
+      let key = 'All';
+      try { key = UG_HAZARDS.classify(d.v).key || 'All'; } catch (e) { }
+      go('incidents'); S.incHazardFilter = key; render();
+      return loadRouteData('incidents');
+    },
     'ac-toggle': () => { S.acOpen = !S.acOpen; render(S.acOpen ? 'centerName' : undefined); },
     /* guides on phones: fold / unfold one long guide in place (remembered) */
     'gd-more': (d, el) => {
@@ -2438,6 +2547,9 @@
       render();
     },
 
+    /* the shared sidebar (js/rail.js): the pin keeps it open beside the page,
+       remembered on this device for every portal */
+    'rail-pin': () => UG_RAIL.setPinned(!UG_RAIL.pinned()),
     /* resident shell (css/resident.css): fold the sidebar to icons, which is
        remembered on this device, and the drawer menu on narrower screens */
     'rw-fold': () => {
@@ -2446,11 +2558,6 @@
       const on = !fr.classList.contains('is-folded');
       fr.classList.toggle('is-folded', on);
       try { localStorage.setItem('uniguard_resident_sidebar_minimized', String(on)); } catch (e) { }
-    },
-    /* barangay / LGU top nav: the arrow on a faded side scrolls that way */
-    'bg-nav-scroll': (d) => {
-      const el = q('.bg-nav > div');
-      if (el) el.scrollBy({ left: (Number(d.dir) || 1) * Math.max(160, el.clientWidth * 0.6), behavior: 'smooth' });
     },
     'rw-drawer': () => { const fr = q('.ug-rw'); if (fr) fr.classList.toggle('is-drawer'); },
     'rw-pmenu': () => { const fr = q('.ug-rw'); if (fr) fr.classList.toggle('is-pmenu'); },
@@ -2990,7 +3097,7 @@
     'add-hotline': async () => {
       /* Master prompt · Emergency Hotlines Management. Only the Super Admin
          can directly add an official hotline. LGU / BO use request-hotline-add. */
-      if (!isSuperAdmin()) { toast('Only the Super Admin can add official hotlines. Use "Request a new hotline" instead.', 'warning'); return; }
+      if (!canManageHotlines()) { toast('Only LGU staff can add official hotlines. Use "Request a new hotline" instead.', 'warning'); return; }
       const agency = ((q('[data-field="hotlineAgency"]') || {}).value || '').trim();
       const number = ((q('[data-field="hotlineNumber"]') || {}).value || '').trim();
       const scope = ((q('[data-field="hotlineScope"]') || {}).value || '').trim() || UG_GEO.PLACE.areaAll;
@@ -3004,7 +3111,7 @@
     },
 
     'edit-hotline': async (d) => {
-      if (!isSuperAdmin()) { toast('Only the Super Admin can directly edit official hotlines.', 'warning'); return; }
+      if (!canManageHotlines()) { toast('Only LGU staff can edit official hotlines. Use "Request Change" instead.', 'warning'); return; }
       const h = (UG.DATA.hotlines || []).find((x) => x.uuid === d.id || x.id === d.id);
       if (!h) return;
       UG_FEATURES.modal({
@@ -3039,7 +3146,7 @@
       /* Super Admin only. The confirmation dialog already existed; we keep it
          and add a second confirmation prompt for the reason, so the audit log
          captures why an official hotline was removed. */
-      if (!isSuperAdmin()) { toast('Only the Super Admin can delete official hotlines.', 'warning'); return; }
+      if (!canManageHotlines()) { toast('Only LGU staff can delete official hotlines. Use "Request Change" instead.', 'warning'); return; }
       const h = (UG.DATA.hotlines || []).find((x) => x.uuid === d.id || x.id === d.id);
       if (!h) return;
       const ok = await UG_FEATURES.confirm({
@@ -3057,8 +3164,8 @@
     'open-hotline-detail': (d) => {
       const h = (UG.DATA.hotlines || []).find((x) => x.uuid === d.id || x.id === d.id);
       if (!h) return;
-      const isSuper = isSuperAdmin();
-      const canRequest = !!S.session && (S.session.role === 'lgu_ldrrmc' && !isSuper || S.session.role === 'barangay_official');
+      const isSuper = canManageHotlines();   /* LGU staff and the Super Admin edit directly (094) */
+      const canRequest = !!S.session && S.session.role === 'barangay_official';
       const kv = (k, v) => '<div class="ug-rowf ug-between" style="gap:12px;font-size:12px;padding:7px 0;border-bottom:1px solid var(--ug-line)"><span class="ug-dim">' + UG_UTIL.esc(k) + '</span><span style="text-align:right;max-width:60%">' + UG_UTIL.esc(v == null || v === '' ? '—' : v) + '</span></div>';
       UG_FEATURES.modal({
         title: h.agency || 'Hotline',
@@ -3092,8 +3199,7 @@
     /* LGU/BO: open the request-a-new-hotline form */
     'request-hotline-add': () => {
       if (!S.session) return;
-      const isSuper = isSuperAdmin();
-      if (isSuper) { toast('You can add hotlines directly — use the Add Hotline form below.', 'info'); return; }
+      if (canManageHotlines()) { S.hlAddOpen = true; render(); return; }
       hotlineRequestModal('add', null);
     },
 
@@ -3500,8 +3606,22 @@
     },
     'nt-filter': (d) => { S.ntFilter = d.v; render(); },
     'nt-search-clear': () => { S.ntSearch = ''; render(); },
+    /* the bell's notification panel (js/screens.js notifPanel) */
+    /* phones skip the small panel and open the full Notifications page;
+       wider screens toggle the panel under the bell */
+    'notif-panel': () => {
+      if (window.matchMedia('(max-width: 767.98px)').matches) {
+        S.notifPanel = false;
+        ALL.nav({ route: 'notifications' });
+        return;
+      }
+      S.notifPanel = !S.notifPanel; render();
+    },
+    'notif-filter': (d) => { S.notifFilter = d.v || 'all'; render(); },
+
     'open-notification': async (d) => {
       /* every tap marks the row read; a row with a link also opens it */
+      S.notifPanel = false;
       const n = (UG.DATA.notifications || []).find((x) => x.id === d.id);
       if (n) n.unread = false;
       if (d.id) {
@@ -3516,6 +3636,7 @@
         await APP_ACTIONS['open-advisory']({ id: d.advisory });
       } else if (d.roadWork) {
         open('roadwork', d.roadWork);
+        if (!UG_ROADWORK.roadWorkModal(d.roadWork)) toast('This road work post has ended.', 'info');
       } else if (d.relief) {
         open('relief', d.relief);
       } else if (d.sos) {
@@ -4360,7 +4481,8 @@
     /* both run from the SOS detail pop-up; reload the log afterwards so the
        status badge in the list is current */
     'sos-ack': async (d) => {
-      if (isSuperAdmin()) return;
+      /* duty officers answer SOS; the Super Admin follows them (093) */
+      if (isSuperAdmin()) { toast('Duty officers acknowledge SOS. You can follow it in the SOS log.', 'info'); return; }
       const x = (UG.DATA.sosLog || []).find((r) => String(r.id) === String(d.id)) || {};
       /* a quick confirmation, so a stray tap does not tell the sender help has seen it */
       const ok = await UG_FEATURES.confirm({
@@ -4382,7 +4504,7 @@
     },
 
     'sos-resolve': async (d) => {
-      if (isSuperAdmin()) return;
+      if (isSuperAdmin()) { toast('Duty officers resolve SOS. You can follow it in the SOS log.', 'info'); return; }
       try { await Repo.updateSosStatus(d.id, 'resolved'); toast('SOS marked resolved', 'prepared'); }
       catch (e) { toast(e.message, 'warning'); }
       try { if (Repo.client()) UG.DATA.sosLog = await Repo.listSos(); } catch (e) { }
@@ -5153,6 +5275,43 @@
        Every role sees Settings; the tabs inside adapt to the role. */
 
     'settings-tab': (d) => { S.settingsTab = d.v; render(); },
+    'rw-home-setup': () => { S.settingsTab = 'home'; go('settings'); render(); },
+    /* close the home address reminder on the dashboard (remembered per account on this device) */
+    'rw-home-dismiss': () => {
+      try { localStorage.setItem('uniguard_homeask_hidden_' + ((S.session && (S.session.id || S.session.email)) || ''), '1'); } catch (e) { }
+      render();
+      toast('Reminder hidden. You can add your home address anytime in Settings.');
+    },
+    /* Settings › Home address (migration 092): where responders go when an
+       SOS has no live location. The pin is optional and can be dragged. */
+    'home-locate': async () => {
+      if (S.homeLocating) return;
+      S.homeLocating = true; render();
+      try {
+        const pos = await UG_FEATURES.locate();
+        S.homePin = { lat: pos.lat, lng: pos.lng };
+      } catch (e) {
+        toast('Location is off or blocked. Turn it on, or save the address without a pin.', 'warning');
+      }
+      S.homeLocating = false; render();
+    },
+    'home-pin-clear': () => { S.homePin = null; render(); },
+    'home-save': async () => {
+      const s = S.session || {};
+      const address = String(S.homeAddr != null ? S.homeAddr : (s.home_address || '')).trim();
+      const landmark = String(S.homeMark != null ? S.homeMark : (s.home_landmark || '')).trim();
+      const pin = S.homePin !== undefined ? S.homePin : (s.home_lat != null ? { lat: s.home_lat, lng: s.home_lng } : null);
+      if (address.length < 4) { toast('Enter your house number, street or purok.', 'warning'); return; }
+      try {
+        await Repo.setMyHome({ address, landmark, lat: pin ? pin.lat : null, lng: pin ? pin.lng : null });
+        const home = { home_address: address, home_landmark: landmark, home_lat: pin ? pin.lat : null, home_lng: pin ? pin.lng : null };
+        Object.assign(S.session, home);
+        if (Auth.state.profile) Object.assign(Auth.state.profile, home);
+        S.homeAddr = null; S.homeMark = null; S.homePin = undefined;
+        toast('Home address saved. Responders use it if your location is off during an SOS.', 'info');
+      } catch (e) { toast(UG_UTIL.friendlyError(e), 'warning'); }
+      render();
+    },
     'tpl-cat': (d) => { S.tplCategoryFilter = d.v; render(); },
     'tpl-lang': (d) => { S.settingsLang = d.v; render(); },
 
@@ -5608,6 +5767,42 @@
       }
     },
 
+    /* the sender shares live GPS for an SOS sent with location off (migration 092) */
+    'sos-share-location': async (d) => {
+      if (S.sosLocating || !d.id) return;
+      S.sosLocating = true; render();
+      try {
+        const pos = await UG_FEATURES.locate();
+        const res = await Repo.updateSosLocation(d.id, { lat: pos.lat, lng: pos.lng, accuracy: pos.accuracy });
+        if (S.lastSos && S.lastSos.id === d.id) Object.assign(S.lastSos, { lat: pos.lat, lng: pos.lng, accuracy: pos.accuracy, noGps: false });
+        toast(res && res.report_moved === false && res.location_source === 'gps'
+          ? 'Location shared. You seem to be outside Lingayen: the duty officer will call you.'
+          : 'Location shared. Responders now see where you are.', 'info');
+        Repo.loadAll({ silent: true }).then(() => render()).catch(() => { });
+      } catch (e) {
+        toast(UG_UTIL.isNetworkError(e) || /internet/i.test(e.message || '')
+          ? 'No connection. Try again when you have signal, or call the LDRRMO.'
+          : /support|denied|permission|unavailable|timeout|location/i.test(e.message || '')
+            ? 'Location is still off. Turn it on in your phone settings, allow it for this site, then try again.'
+            : UG_UTIL.friendlyError(e), 'warning');
+      }
+      S.sosLocating = false; render();
+    },
+    /* a landmark or exact address for an SOS: the sender, or a duty officer */
+    'sos-save-landmark': async (d, el) => {
+      const box = el && el.closest('.sos-landmark');
+      const input = box && box.querySelector('input');
+      const text = String((input && input.value) || S.sosLandmark || '').trim();
+      if (text.length < 3) { toast('Type a landmark or address first.', 'warning'); return; }
+      try {
+        await Repo.updateSosLocation(d.id, { landmark: text });
+        S.sosLandmark = null;
+        toast('Landmark saved. The duty officers and the teams were told.', 'info');
+        Repo.loadAll({ silent: true }).then(() => render()).catch(() => { });
+      } catch (e) { toast(UG_UTIL.friendlyError(e), 'warning'); }
+      render();
+    },
+
     'map-layer-toggle': (d) => {
       const k = d.layer;
       if (!k || !(k in S.mapLayers)) return;
@@ -5783,7 +5978,8 @@
     if (!el) return;
     const f = el.dataset.field, v = el.value;
     if (!S.session) {
-      if (f === 'email' || f === 'password' || f === 'confirm' || f === 'lastName' || f === 'firstName' || f === 'phone') S.auth.form[f] = v;
+      if (f === 'email' || f === 'password' || f === 'confirm' || f === 'lastName' || f === 'firstName' || f === 'phone' ||
+          f === 'homeAddress' || f === 'homeLandmark') S.auth.form[f] = v;
       return;
     }
     /* resident pages (js/resident.js): data-field="rw.<state key>" */
@@ -5890,24 +6086,20 @@
      the page would leave the panel in a stale position. Closing on page
      scroll keeps the experience clean. Scrolling INSIDE the panel (the
      barangay list itself) is allowed and does not close the combo. */
-  /* edge fades on the barangay / LGU top nav (see css/barangay.css) */
-  function bgNavFade(el) {
-    const max = el.scrollWidth - el.clientWidth;
-    const nav = el.parentNode;
-    nav.classList.toggle('fade-l', max > 1 && el.scrollLeft > 1);
-    nav.classList.toggle('fade-r', max > 1 && el.scrollLeft < max - 1);
-  }
-  window.addEventListener('scroll', (e) => {
-    const t = e.target;
-    if (t && t.parentNode && t.parentNode.classList && t.parentNode.classList.contains('bg-nav')) bgNavFade(t);
-  }, { capture: true, passive: true });
-  window.addEventListener('resize', () => { const el = q('.bg-nav > div'); if (el) bgNavFade(el); });
-  /* turn a mouse wheel into sideways scroll over the nav */
-  window.addEventListener('wheel', (e) => {
-    const el = e.target && e.target.closest && e.target.closest('.bg-nav > div');
-    if (!el || el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    el.scrollLeft += e.deltaY; e.preventDefault();
-  }, { passive: false });
+  /* the notification panel closes on a tap outside it or Escape */
+  document.addEventListener('click', (e) => {
+    if (!S.notifPanel || !e.target || !e.target.closest) return;
+    if (e.target.closest('.ug-npanel, [data-act="notif-panel"], .ug-modal')) return;
+    S.notifPanel = false;
+    render();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !S.notifPanel) return;
+    S.notifPanel = false;
+    render();
+    const bell = q('[data-act="notif-panel"]');
+    if (bell) bell.focus();
+  });
 
   /* keep the SOS wait timers honest: refresh once a minute while the SOS
      bar is on screen, unless someone is typing or a pop-up is open */
@@ -6212,7 +6404,8 @@
       x.user_id !== S.session.id);
     keys.forEach((k) => alarmSeen.add(k));
 
-    const sos = role !== 'citizen' && newSos.some((row) => row.needs_receipt);
+    /* Super Admin accounts monitor SOS silently. Only duty officers get the alarm. */
+    const sos = role !== 'citizen' && !sup && newSos.some((row) => row.needs_receipt && !row.expired);
     const needsDispatch = newN.some((n) => NEEDS_DISPATCH.test(n.title));
     let kind = null;
     if (role === 'citizen') {
@@ -6280,8 +6473,10 @@
   let lastSosAlarmAt = 0;
   function syncSosAlarm() {
     const role = S.session && S.session.role;
-    if (S.session?.superAdmin || (role !== 'lgu_ldrrmc' && role !== 'barangay_official') ||
-        !(UG.DATA.sosLog || []).some((row) => row.needs_receipt)) {
+    /* the Super Admin follows SOS but does not answer them (093): no repeating alarm */
+    if ((role !== 'lgu_ldrrmc' && role !== 'barangay_official') || (isSuperAdmin()) ||
+        /* a resolved or expired SOS no longer rings (migration 090) */
+        !(UG.DATA.sosLog || []).some((row) => row.needs_receipt && !row.expired && row.status !== 'resolved')) {
       UG_ALARM.stopPendingSos();
       lastSosAlarmAt = 0;
       return;
@@ -6314,6 +6509,7 @@
       const sameBarangay = d.row.barangay_id
         ? d.row.barangay_id === staff.barangay_id
         : d.row.barangay && d.row.barangay === staff.barangay;
+      /* the Super Admin is never asked for a receipt (093): no "waiting for you" */
       if ((staff.role === 'lgu_ldrrmc' && !staff.superAdmin) || (staff.role === 'barangay_official' && sameBarangay)) {
         const inbox = UG.DATA.sosLog || [];
         if (!inbox.some((row) => row.id === d.row.id)) {
@@ -6331,6 +6527,14 @@
         syncSosAlarm();
         render();
       }
+    }
+    /* a new notification for this account shows as an in-app message the
+       moment it arrives (the bell count alone was easy to miss). SOS,
+       dispatch and emergency alerts already raise their own alarm cards. */
+    if (d.table === 'notifications' && d.type === 'INSERT' && d.row && S.session && d.row.user_id === S.session.id) {
+      const n = d.row;
+      const loud = /^(sos|dispatch)/.test(String(n.type || '')) || n.tone === 'emergency';
+      if (!loud && n.title) toast(n.title + (n.body ? ' · ' + String(n.body).slice(0, 90) + (String(n.body).length > 90 ? '…' : '') : ''), n.tone === 'warning' ? 'warning' : 'info');
     }
     /* an emergency advisory (or emergency declaration) raises the alert
        card and its alarm the moment it is published, every portal but the
@@ -6748,6 +6952,12 @@
   window.UG_APP = {
     S: S,
     render: render,
+    /* a report's teams (with trails) and SOS pin, for maps drawn outside the
+       page, like the SOS detail pop-up (js/sos.js) */
+    responseFor: (reportId) => {
+      const inc = Repo.findReport(reportId);
+      return inc ? { incident: inc, units: respondingUnits(inc), sos: sosPinsFor(inc) } : null;
+    },
     toast: toast,
     go: go,
     loadRouteData: loadRouteData,

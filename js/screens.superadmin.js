@@ -84,13 +84,15 @@ const UG_SUPERADMIN = (function () {
   };
 
   const SIDE_MENU = [
+    /* the live console first, then what needs attention, the insight pages,
+       and Settings last */
     { route: 'dashboard', label: 'Operations', icon: 'grid' },
-    { route: 'settings', label: 'Settings', icon: 'settings' },
     { route: 'notifications', label: 'Notifications', icon: 'bell' },
+    { route: 'analytics', label: 'Analytics', icon: 'chart' },
     { route: 'reporting', label: 'Reports & Documents', icon: 'file' },
-    { route: 'analytics', label: 'Analytics', icon: 'chart' }
+    { route: 'settings', label: 'Settings', icon: 'settings' }
   ];
-  const VIEWS = [['overview', 'Overview'], ['accounts', 'Accounts'], ['records', 'Records'], ['activity', 'Activity']];
+  const VIEWS = [['overview', 'Overview', 'home'], ['accounts', 'Accounts', 'users'], ['records', 'Records', 'file'], ['activity', 'Activity', 'activity']];
 
   const ROLE_TEXT = {
     super_admin: 'Super Admin', lgu_ldrrmc: 'LDRRMO', barangay_official: 'Barangay official',
@@ -447,47 +449,27 @@ const UG_SUPERADMIN = (function () {
   }
 
   /* ================================================================ sidebar */
-  function sideNotif(m) {
+  /* the shared sidebar (js/rail.js), with the admin views and console sections */
+  function sidebar() {
+    const s = S().session || {};
     const n = adminFeed().count;
-    return '<button type="button" class="sa-side-link"' + btn('sa-notif') + ' aria-haspopup="dialog">' + li(m.icon, 16, 'sa-side-ico') +
-      '<span class="sa-flex1">' + esc(m.label) + '</span>' + (n ? '<span class="sa-badge">' + (n > 99 ? '99+' : n) + '</span>' : '') + '</button>';
-  }
-  function sidebar(counts, total) {
-    const unread = (D().notifications || []).filter((n) => n.unread).length;
-    return '<aside class="sa-side">' +
-      '<div class="sa-logo">' + emblem('admin', 30) + '<span>UniGuard</span></div>' +
-      '<h1 class="sa-side-title">System Admin</h1>' +
-      '<nav class="sa-side-nav" aria-label="Operations menu">' + SIDE_MENU.map((m) => m.route === 'notifications' ? sideNotif(m) :
-        '<button type="button" class="sa-side-link"' + btn('nav', { route: m.route }) + '>' + li(m.icon, 16, 'sa-side-ico') +
-        '<span class="sa-flex1">' + esc(m.label) + '</span>' +
-        (m.route === 'notifications' && unread > 0 ? '<span class="sa-badge">' + unread + '</span>' : '') +
-        li('arrow', 14, 'sa-side-arrow') + '</button>').join('') + '</nav>' +
-      '<div class="sa-side-label"><span>Accounts by role</span><span class="sa-num">' + total + '</span></div>' +
-      '<ul class="sa-roles">' + ROLES.map((r) => {
-        const n = counts[r.role] || 0;
-        const pct = total ? (n / total) * 100 : 0;
-        return '<li><button type="button" class="sa-role-row"' + btn('sa-role', { role: r.role }) + ' aria-label="' + esc(r.label + ': ' + n + ' account' + (n === 1 ? '' : 's')) + '">' +
-          '<span class="sa-role-top">' + li(r.icon, 16, 'sa-side-ico') + '<span class="sa-flex1">' + esc(r.label) + '</span><span class="sa-num sa-role-n">' + n + '</span></span>' +
-          '<span class="sa-bar"><span style="width:' + pct.toFixed(2) + '%"></span></span></button></li>';
-      }).join('') + '</ul>' +
-      '<div class="sa-side-foot"><button type="button" class="sa-signout"' + btn('logout') + '><span>Sign out</span><span class="sa-signout-ico">' + li('logout', 14) + '</span></button></div>' +
-    '</aside>';
+    return UG_RAIL.html({
+      theme: 'admin', id: 'ug-admin-nav', label: 'Super Admin sections',
+      brand: { attrs: btn('sa-view', { view: 'overview' }), label: 'Go to the overview', sub: 'Super Admin' },
+      groups: [
+        { title: 'Admin', items: VIEWS.map(([view, label, icon]) =>
+          ({ attrs: btn('sa-view', { view }), icon: li(icon, 20), label, on: st.view === view })) },
+        { title: 'Operations', items: SIDE_MENU.map((m) => m.route === 'notifications'
+          ? { attrs: btn('sa-notif') + ' aria-haspopup="dialog"', icon: li(m.icon, 20), label: m.label, count: n, alert: true }
+          : { attrs: btn('nav', { route: m.route }), icon: li(m.icon, 20), label: m.label }) }
+      ],
+      user: { initial: UG_RAIL.initial(s.name, 'S'), name: s.name || 'Super Admin', sub: 'Super Admin' }
+    });
   }
 
-  /* ================================================================ hero */
   function hero(total, disabledN) {
-    const session = S().session || {};
-    const initial = String(session.name || 'S').trim().charAt(0).toUpperCase();
-    const top = '<div class="sa-hero-top">' +
-      '<span class="sa-hero-mark">' + emblem('admin', 20, true) + '</span>' +
-      '<nav class="sa-tabs" aria-label="Admin sections">' +
-        VIEWS.map((v) => '<button type="button" class="sa-tab' + (st.view === v[0] ? ' is-on' : '') + '"' + btn('sa-view', { view: v[0] }) + (st.view === v[0] ? ' aria-current="page"' : '') + '>' + v[1] + '</button>').join('') +
-        /* phones and tablets have no sidebar: its menu shows here instead */
-        SIDE_MENU.map((m) => '<button type="button" class="sa-tab sa-tab--side"' + btn('nav', { route: m.route }) + '>' + esc(m.label) + li('arrow', 14) + '</button>').join('') +
-      '</nav>' +
-      '<span class="sa-avatar">' + esc(initial) + '</span>' +
-      '<button type="button" class="sa-hero-out"' + btn('logout') + ' aria-label="Sign out">' + li('logout', 16) + '</button>' +
-    '</div>';
+    /* the views are in the sidebar (wider screens) and the bottom bar (phones) */
+    const top = '';
     if (st.view === 'overview') {
       return '<section class="sa-hero" data-sa-hero>' + top +
         '<div class="sa-hero-body">' +
@@ -963,7 +945,7 @@ const UG_SUPERADMIN = (function () {
       try { if (keep.a != null) el.setSelectionRange(keep.a, keep.z); } catch (e) { }
     });
     return '<div class="ug-sa"><div class="sa-wrap"><div class="sa-frame">' +
-      sidebar(counts, total) +
+      sidebar() +
       '<main class="sa-main ug-scroll">' +
         phoneHeader() +
         hero(total, disabledN) +
@@ -1083,7 +1065,7 @@ const UG_SUPERADMIN = (function () {
   }
 
   /* ======================================================= phone header */
-  /* Phones and tablets (below 1024px), after the staff console's header: the
+  /* Phones (below 768px, like every portal), after the staff console's header: the
      brand pill (tap: account card with Sign out), notifications and the menu
      drawer. The sidebar replaces all of it on wider screens. */
   function phoneHeader() {
@@ -1119,7 +1101,7 @@ const UG_SUPERADMIN = (function () {
   }
 
   /* ============================================================ bottom nav */
-  /* Phones and tablets (no sidebar below 1024px): the same bar as the staff
+  /* Phones (no sidebar below 768px): the same bar as the staff
      console (js/barangay.js phoneNav), the active section rising into a circle
      that dips into the bar, in the Super Admin's gold. The first four switch
      this screen's view; Operations opens the console. */

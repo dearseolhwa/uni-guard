@@ -31,7 +31,12 @@ const Auth = (function () {
       disabled: !!p.disabled,
       dispatch_unit_id: p.dispatch_unit_id || null,
       unit_role: p.unit_role || '',
-      is_super_admin: p.role === 'lgu_ldrrmc' && p.is_super_admin === true
+      is_super_admin: p.role === 'lgu_ldrrmc' && p.is_super_admin === true,
+      /* where responders go when an SOS has no live location (migration 092) */
+      home_address: p.home_address || '',
+      home_landmark: p.home_landmark || '',
+      home_lat: typeof p.home_lat === 'number' ? p.home_lat : null,
+      home_lng: typeof p.home_lng === 'number' ? p.home_lng : null
     };
   }
 
@@ -49,7 +54,11 @@ const Auth = (function () {
       barangay_id: profile.barangay_id || null,
       dispatch_unit_id: profile.dispatch_unit_id || null,
       unit_role: profile.unit_role || '',
-      scope: info.scope(profile.barangay, profile)
+      scope: info.scope(profile.barangay, profile),
+      home_address: profile.home_address || '',
+      home_landmark: profile.home_landmark || '',
+      home_lat: profile.home_lat == null ? null : profile.home_lat,
+      home_lng: profile.home_lng == null ? null : profile.home_lng
     };
   }
 
@@ -200,7 +209,8 @@ const Auth = (function () {
       if (acc.password !== password) throw new Error('invalid login credentials');
       return apply(buildProfile({
         id: acc.id || 'local', full_name: acc.full_name, email: acc.email, phone: acc.phone,
-        role: acc.role || 'citizen', barangay: acc.barangay || ''
+        role: acc.role || 'citizen', barangay: acc.barangay || '',
+        home_address: acc.home_address || '', home_landmark: acc.home_landmark || '', home_lat: acc.home_lat, home_lng: acc.home_lng
       }, email));
     }
 
@@ -222,7 +232,9 @@ const Auth = (function () {
       }
       const acc = {
         id: 'local-' + Date.now(), email: input.email, password: input.password,
-        full_name: input.fullName, phone: input.phone, role: 'citizen', barangay: input.barangay
+        full_name: input.fullName, phone: input.phone, role: 'citizen', barangay: input.barangay,
+        home_address: input.homeAddress || '', home_landmark: input.homeLandmark || '',
+        home_lat: input.homeLat == null ? null : input.homeLat, home_lng: input.homeLng == null ? null : input.homeLng
       };
       list.push(acc);
       store.set(LOCAL_KEY, list);
@@ -238,7 +250,11 @@ const Auth = (function () {
       options: {
         emailRedirectTo: redirectUrl(),
         /* metadata is convenience only; the database trigger forces role citizen */
-        data: { full_name: input.fullName, phone: input.phone, barangay: input.barangay }
+        data: { full_name: input.fullName, phone: input.phone, barangay: input.barangay,
+          /* the home address and optional pin: where responders go when an
+             SOS has no live location (migration 092 handle_new_user) */
+          home_address: input.homeAddress || '', home_landmark: input.homeLandmark || '',
+          home_lat: input.homeLat == null ? '' : String(input.homeLat), home_lng: input.homeLng == null ? '' : String(input.homeLng) }
       }
     });
     if (error) throw new Error(UG_UTIL.authError(error.message, error.status));

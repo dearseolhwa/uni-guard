@@ -106,6 +106,41 @@ const UG_SOS = (function () {
     '</div>';
   }
 
+  /* Where responders are going, for the sender (migration 092). With location
+     off: a reminder with the steps and "Share my location now". Always: a
+     landmark box the sender can fill in or correct. Live GPS, then the
+     landmark, then the registered home, then the barangay. */
+  function locationBlock(st, recent, last) {
+    if (recent && recent.status === 'resolved') return '';
+    const s = st.session || {};
+    const src = recent ? recent.location_source : (last && last.noGps ? 'barangay' : 'gps');
+    const off = src !== 'gps';
+    const home = [s.home_address, s.home_landmark].filter(Boolean).join(' · ');
+    const going = src === 'gps' ? ['Your live location', '']
+      : src === 'landmark' ? ['Your landmark', recent.landmark]
+      : src === 'home' ? ['Your registered home', (recent && recent.landmark) || home]
+      : ['Your barangay', (recent && recent.barangay) || s.barangay || ''];
+    const id = (recent && recent.id) || (last && last.status === 'sent' && last.id) || null;
+    const value = st.sosLandmark != null ? st.sosLandmark : (recent && src !== 'gps' && src !== 'home' ? recent.landmark : '');
+    return (off
+      ? '<div class="sos-locoff" role="alert">' + I('alert', 18) + '<div><b>Your location is off</b>' +
+          '<p>Your SOS was sent. Turn on location so responders can find you:</p>' +
+          '<ol><li>Turn on <b>Location</b> (GPS) in your phone settings.</li><li>Allow location for this site when your browser asks.</li><li>Tap <b>Share my location now</b>.</li></ol>' +
+          (id ? '<button class="ug-btn ug-btn--signal ug-btn--block"' + A('sos-share-location', attr({ id: id })) + (st.sosLocating ? ' disabled' : '') + '>' +
+                  I('target', 15) + (st.sosLocating ? 'Finding your location…' : 'Share my location now') + '</button>'
+              : '<p class="ug-dim" style="font-size:12px;margin:0">You can share it as soon as your SOS reaches the server.</p>') +
+        '</div></div>'
+      : '') +
+      '<p class="sos-going">' + I('pin', 14) + '<span>Responders are going to: <b>' + esc(going[0]) + '</b>' +
+        (going[1] ? ' · ' + esc(going[1]) : '') + '</span></p>' +
+      (id
+        ? '<div class="sos-landmark"><label for="sos-landmark-in">' + (off ? 'Add a landmark or exact address' : 'Add a landmark (optional)') + '</label>' +
+            '<div><input id="sos-landmark-in" class="ug-in" data-field="rw.sosLandmark" maxlength="200" value="' + esc(value || '') +
+              '" placeholder="For example: blue gate beside the chapel, 2nd floor">' +
+            '<button class="ug-btn"' + A('sos-save-landmark', attr({ id: id })) + '>Save</button></div></div>'
+        : '');
+  }
+
   /* the citizen's own open SOS, and the teams sent to it with their live GPS
      position (shared by the responders, migration 057) */
   function tracking(st) {
@@ -143,6 +178,7 @@ const UG_SOS = (function () {
     }).join('');
     return '<div class="ug-card" style="border-left:3px solid var(--ug-st-dispatched)"><div class="ug-card-h"><h3>SOS response status</h3></div>' +
       '<div class="ug-card-b ug-col" style="gap:8px">' +
+        locationBlock(st, recent, last) +
         /* has a person seen it yet? (migration 064 records who) */
         (() => {
           const me = recent;
@@ -157,9 +193,19 @@ const UG_SOS = (function () {
         })() +
         (waiting ? '<p class="ug-note">The assigned teams couldn’t respond. LDRRMO staff have been notified to assign a replacement. Call the LDRRMO if you still need immediate help.</p>' : '') +
         (rows || (recent?.status === 'resolved' ? '' : '<p class="ug-dim" style="font-size:12px;line-height:1.5">A responding team will appear here when an assignment is available.</p>')) +
+        /* watch help coming: your SOS pin, each team's car, the road it drove
+           and the road still ahead (js/map.js drawTracks) */
+        (inc && recent?.status !== 'resolved' && UG_GEO.isNum(inc.lat) && UG_GEO.isNum(inc.lng)
+          ? '<div class="ug-map sos-trackmap" data-map="detail" data-response-report="' + esc(reportId) + '" aria-label="Map of your SOS and the teams on their way">' + UG.mapSVG({}) + '</div>' +
+            '<p class="sos-mapkey"><span><i class="is-done"></i>Road driven</span><span><i class="is-ahead"></i>Road ahead</span></p>'
+          : '') +
         (reportId ? '<button class="ug-btn ug-btn--signal ug-btn--block" style="margin-top:4px"' + A('open-linked-report', attr({ id: reportId })) + '>' + I('pin', 15) + 'View the linked report</button>' : '') +
       '</div></div>';
   }
+
+  /* Duty officers (barangay officials, LDRRMO staff) acknowledge and resolve
+     SOS. The Super Admin follows them read-only (migration 093). */
+  const answersSos = (st) => !(st && st.session && st.session.superAdmin);
 
   /* the strip on top of every console screen: the "enable alarm sound"
      prompt while the browser still blocks sound, and open and personally unacknowledged SOS requests */
@@ -171,7 +217,13 @@ const UG_SOS = (function () {
       ? UG.note('alarm', 'off', 'bell', 'Alarm sound is off', 'Tap here once so SOS and new reports can ring on this screen.',
           { session: true, act: 'alarm-unlock', btn: '<button class="n2-go n2-go--q"' + A('alarm-sound-help') + '>Always allow</button><button class="n2-go"' + A('alarm-unlock') + '>Turn on sound</button>' })
       : '';
-    const open = (UG.DATA.sosLog || []).filter((x) => x.status !== 'resolved' || x.needs_receipt);
+    /* what the floating panel shows (everything stays in the SOS Log): every
+       SOS nobody has answered, however old (migration 069: an unanswered SOS
+       never closes by itself), and an acknowledged one for 24 h. Resolved and
+       expired ones leave it. */
+    const ageH = (x) => x.created_at ? (Date.now() - Date.parse(x.created_at)) / 3600000 : 0;
+    const open = (UG.DATA.sosLog || []).filter((x) => !x.expired && x.status !== 'resolved' &&
+      (x.status === 'sent' || ageH(x) < 24));
     if (!open.length) return sound;
     /* the SOS Log page already lists every SOS: no floating button there */
     if (st.route === 'sos') return sound;
@@ -182,15 +234,19 @@ const UG_SOS = (function () {
     const now = Date.now();
     const waitMin = (x) => x.created_at ? Math.max(0, Math.floor((now - Date.parse(x.created_at)) / 60000)) : 0;
     const dur = (m) => m < 1 ? 'just now' : m < 60 ? m + ' min' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm';
-    /* newest first; the header still names the longest wait */
-    const sorted = open.slice().sort((p, q) => Number(q.needs_receipt) - Number(p.needs_receipt) || waitMin(q) - waitMin(p));
-    const waiting = sorted.filter((x) => x.needs_receipt);
+    /* newest first; the header names the oldest one still waiting */
+    /* waiting: an SOS this officer still owes a receipt for; for the Super
+       Admin, who follows but does not answer, an SOS nobody has answered */
+    const answers = answersSos(st);
+    const owes = (x) => answers ? !!x.needs_receipt : x.status === 'sent';
+    const sorted = open.slice().sort((p, q) => waitMin(p) - waitMin(q));   /* newest first */
+    const waiting = sorted.filter(owes);
     const longestWait = waiting.reduce((m, x) => Math.max(m, waitMin(x)), 0);
     const KIND_ICON = { medical: 'plus', fire: 'flame', crime: 'shield', rescue: 'flood', other: 'alert' };
     const OVERDUE = 5;   /* minutes without an answer before a card is flagged */
     const card = (x) => {
       const m = waitMin(x);
-      const isNew = x.needs_receipt;
+      const isNew = owes(x);
       const late = x.status === 'sent' && m >= OVERDUE;
       const tel = String(x.profile_phone || '').replace(/[^\d+]/g, '');
       const where = x.barangay ? 'Brgy. ' + x.barangay : x.lat != null ? UG_GEO.fmt(x.lat, x.lng) : 'No location yet';
@@ -200,13 +256,19 @@ const UG_SOS = (function () {
       return '<article class="sx-card sxc' + (isNew ? ' is-new' : ' is-ack') + (late ? ' is-late' : '') + '">' +
         '<button class="sxc-main"' + A('open-sos-detail', attr({ id: x.id })) + ' aria-label="Open SOS from ' + esc(x.profile_name || 'Resident') + '">' +
           '<span class="sxc-top"><span class="sxc-k">' + I(KIND_ICON[x.kind] || 'alert', 13) + esc(kindLabel(x.kind)) + '</span>' +
-            '<span class="sxc-st"><i></i>' + (x.status === 'sent' ? (late ? 'No response' : 'New') : x.status === 'resolved' ? 'Resolved' : 'Acknowledged') + '</span>' +
+            /* a status chip only for an SOS nobody has answered; once someone
+               has, the bottom row says who, so a chip would repeat it */
+            (x.status === 'sent' ? '<span class="sxc-st"><i></i>' + (late ? 'No response' : 'New') + '</span>' : '') +
             '<span class="sxc-time">' + dur(m) + (isNew ? '' : ' ago') + '</span></span>' +
           '<b class="sxc-name">' + esc(x.profile_name || 'Resident') + '</b>' +
-          '<span class="sxc-meta"><span>' + esc(where) + '</span>' + (!x.report_id ? '<span class="sxc-warn">No team sent</span>' : '') + '</span>' +
+          '<span class="sxc-meta"><span>' + esc(where) + '</span>' +
+            (isNew && x.status !== 'sent' ? '<span>Seen by ' + esc(x.acknowledged_by_name || x.acknowledged_by_office || 'another officer') + '</span>' : '') +
+            (!x.report_id ? '<span class="sxc-warn">No team sent</span>' : '') + '</span>' +
         '</button>' +
         '<div class="sxc-foot">' +
-          (isNew ? '<button class="sxc-go"' + A('sos-ack', attr({ id: x.id })) + '>' + I('check', 14) + 'Acknowledge</button>'
+          (isNew && answers ? '<button class="sxc-go"' + A('sos-ack', attr({ id: x.id })) + '>' + I('check', 14) +
+              (x.status === 'sent' ? 'Acknowledge' : 'Mark as seen') + '</button>'
+            : isNew ? '<span class="sxc-by is-wait">' + I('clock', 12) + 'Waiting for a duty officer</span>'
             : '<span class="sxc-by">' + I('check', 12) + (x.acknowledged_by_name ? 'By ' + esc(x.acknowledged_by_name) : 'Help is on it') + '</span>') +
           (tel ? '<a class="sxc-ic" href="tel:' + esc(tel) + '" aria-label="Call" title="Call ' + esc(x.profile_phone) + '">' + I('phone', 15) + '</a>' : '') +
           (x.lat != null ? '<a class="sxc-ic" target="_blank" rel="noopener noreferrer" href="' + UG_GEO.wazeUrl(x.lat, x.lng) + '" aria-label="Directions" title="Directions">' + I('route', 15) + '</a>' : '') +
@@ -233,8 +295,10 @@ const UG_SOS = (function () {
       '<div class="sx-panel">' +
         '<div class="sx-head">' +
           '<span class="sx-siren" aria-hidden="true">' + I('alert', 16) + '</span>' +
-          '<div class="sx-title"><b>' + open.length + ' SOS</b>' +
-            '<span>' + (waiting.length ? waiting.length + ' waiting for your acknowledgment · longest ' + oldest : 'All acknowledged · responders on it') + '</span></div>' +
+          /* one count in the title, one fact under it */
+          '<div class="sx-title"><b>' + open.length + ' open SOS</b>' +
+            '<span>' + (!waiting.length ? 'All acknowledged · responders on it'
+              : (waiting.length === open.length ? 'All need ' + (answers ? 'you' : 'a duty officer') : waiting.length + ' need ' + (answers ? 'you' : 'a duty officer')) + ' · oldest ' + oldest) + '</span></div>' +
           '<button class="sx-x"' + A('sos-dock') + ' aria-expanded="true" aria-label="Minimise" title="Minimise (opens again on a new SOS)">' + I('chevdn', 16) + '</button>' +
         '</div>' +
         (needSound ? '<button class="sx-sound"' + A('alarm-unlock') + ' title="The browser keeps the alarm silent until you tap once on this screen">' + I('bell', 13) + 'Alarm is silent · tap to turn on sound</button>' : '') +
@@ -320,8 +384,9 @@ const UG_SOS = (function () {
             '<div class="sf-main"><p class="sf-txt"><b>' + esc(name) + '</b> sent a <b>' + esc(kindLabel(s.kind)) + ' SOS</b>' + (where ? ' from ' + esc(where) : '') + '.' +
               (!s.report_id && st0 !== 'resolved' ? ' <span class="sf-warn">No team sent.</span>' : '') + '</p>' +
               '<span class="sf-time">' + esc(s.time || '') + ' · ' + esc(what) + '</span>' +
-              (s.needs_receipt && !st.session?.superAdmin ? '<div class="sf-acts">' +
-                  '<button class="sf-go"' + A('sos-ack', attr({ id: s.id })) + '>Acknowledge</button>' +
+              (s.needs_receipt && answersSos(st) ? '<div class="sf-acts">' +
+                  /* already answered by someone else: you are only recording that you saw it */
+                  '<button class="sf-go"' + A('sos-ack', attr({ id: s.id })) + '>' + (st0 === 'sent' ? 'Acknowledge' : 'Mark as seen') + '</button>' +
                   (tel ? '<a class="sf-call" href="tel:' + esc(tel) + '">Call</a>' : '') + '</div>' : '') +
             '</div>' +
             (st0 === 'sent' ? '<i class="sf-dot" aria-label="New"></i>' : tel ? '<a class="sf-tel" href="tel:' + esc(tel) + '" onclick="event.stopPropagation()" aria-label="Call">' + I('phone', 15) + '</a>' : '') +
@@ -359,7 +424,8 @@ const UG_SOS = (function () {
     const session = st.session;
     const monitoring = !!session?.superAdmin;
     const STATE = {
-      sent: ['New', monitoring ? 'The duty office has yet to acknowledge this SOS.' : 'Nobody has acknowledged this SOS yet. Acknowledging tells the sender that help has seen it.'],
+      sent: ['New', answersSos(st) ? 'Nobody has acknowledged this SOS yet. Acknowledging tells the sender that help has seen it.'
+        : 'Waiting for a duty officer to acknowledge it. Duty officers acknowledge and resolve SOS; you can follow it here.'],
       acknowledged: ['Acknowledged', 'The sender has been told that help has seen their SOS.'],
       resolved: s.expired ? ['Unanswered', 'No one acknowledged this SOS within 12 hours, so it was closed automatically and the sender was told to call the hotline.' + (monitoring ? '' : ' Follow up with them if you can.')]
         : ['Resolved', 'This emergency has been closed.']
@@ -393,11 +459,24 @@ const UG_SOS = (function () {
           '<small class="sd-fine">Teams normally sent for this type of SOS.</small>' +
         '</div></div>';
 
-    const where = hasFix
+    /* where responders go (migration 092): live GPS, a landmark, the
+       sender's registered home, or only the barangay; officials can correct
+       the landmark after calling the sender */
+    const SRC = { gps: 'Live GPS from the phone', landmark: 'Landmark (no live location)', home: 'Registered home of the sender (no live location)', barangay: 'Registered barangay only (no live location)' };
+    const src = s.location_source || (hasFix ? 'gps' : 'barangay');
+    const source = '<p class="sd-src' + (src === 'gps' ? '' : ' is-off') + '">' + I(src === 'gps' ? 'target' : 'alert', 13) + '<span>' + esc(SRC[src] || SRC.gps) + '</span></p>' +
+      (s.landmark ? '<p class="sd-landmark">' + I('pin', 13) + '<span>' + esc(s.landmark) + '</span></p>' : '');
+    const editLandmark = s.status !== 'resolved'
+      ? '<div class="sos-landmark"><label for="sd-landmark-in">' + (src === 'gps' ? 'Landmark' : 'Landmark or exact address (after calling the sender)') + '</label>' +
+          '<div><input id="sd-landmark-in" class="ug-in" maxlength="200" value="' + esc(src === 'landmark' ? s.landmark : '') + '" placeholder="For example: 2nd floor, blue gate beside the chapel">' +
+          '<button class="ug-btn" data-keep-modal' + A('sos-save-landmark', attr({ id: s.id })) + '>Save</button></div></div>'
+      : '';
+    const where = (hasFix
       ? '<div class="sd-map ug-map" data-map="sos-detail"></div>' +
         '<div class="sd-where"><span>' + I('pin', 13) + esc(UG_GEO.fmt(s.lat, s.lng)) + (s.accuracy != null ? ' <em>± ' + Math.round(s.accuracy) + ' m</em>' : '') + '</span>' +
           '<a class="sd-link" target="_blank" rel="noopener noreferrer" href="' + UG_GEO.wazeUrl(s.lat, s.lng) + '">' + I('route', 13) + 'Route in Waze</a></div>'
-      : '<div class="sd-nofix">' + I('pin', 15) + '<span>No GPS location was shared with this SOS.</span></div>';
+      : '<div class="sd-nofix">' + I('pin', 15) + '<span>No GPS location and no home pin. Use the landmark or call the sender.</span></div>') +
+      source + editLandmark;
 
     UG_FEATURES.modal({
       title: 'SOS · ' + k[0],
@@ -420,8 +499,8 @@ const UG_SOS = (function () {
         '<button class="ug-btn" data-modal-close>Close</button>' +
         (s.report_id ? '<button class="ug-btn" data-act="open-linked-report" data-id="' + esc(s.report_id) + '">' + I('doc', 14) + 'Open report</button>' : '') +
         (canLink ? '<button class="ug-btn" data-act="sos-link-report" data-id="' + esc(s.id) + '">Link incident report</button>' : '') +
-        (!monitoring && st8 === 'acknowledged' && !s.needs_receipt ? '<button class="ug-btn" data-act="sos-resolve" data-id="' + esc(s.id) + '">' + I('check', 14) + 'Mark resolved</button>' : '') +
-        (!monitoring && s.needs_receipt ? '<button class="ug-btn ug-btn--signal sd-ack" data-act="sos-ack" data-id="' + esc(s.id) + '">' + I('check', 14) + 'Acknowledge</button>' : ''),
+        (st8 === 'acknowledged' && !s.needs_receipt && answersSos(st) ? '<button class="ug-btn" data-act="sos-resolve" data-id="' + esc(s.id) + '">' + I('check', 14) + 'Mark resolved</button>' : '') +
+        (s.needs_receipt && answersSos(st) ? '<button class="ug-btn ug-btn--signal sd-ack" data-act="sos-ack" data-id="' + esc(s.id) + '">' + I('check', 14) + 'Acknowledge</button>' : ''),
       /* MapView holds one map at a time, so the mini map replaced the page's
          map; re-render on close to bring the page map back */
       onClose: () => {
@@ -447,8 +526,20 @@ const UG_SOS = (function () {
            sent from outside Lingayen must still show where it came from. */
         if (hasFix && typeof MapView !== 'undefined' && window.L) {
           const el = wrap.querySelector('[data-map="sos-detail"]');
-          if (el) MapView.mount(el, { center: [s.lat, s.lng], zoom: 16, unbounded: true }).then(() => {
-            try { MapView.setIncidents([{ lat: s.lat, lng: s.lng, sev: 'emergency', id: 'SOS', brgy: s.barangay || '', hazard: 'SOS', status: 'reported', corr: 0 }]); } catch (e) {}
+          /* the SOS pin, and the teams on their way with their trail and the
+             road ahead (js/map.js drawTracks) */
+          const KIND = { medical: 'Medical', fire: 'Fire', crime: 'Crime / violence', rescue: 'Rescue', other: 'Other' };
+          const pin = [{ id: s.id, lat: s.lat, lng: s.lng, name: s.profile_name || '', kind: KIND[s.kind] || '', at: s.created_at }];
+          const model = s.report_id && window.UG_APP && UG_APP.responseFor ? UG_APP.responseFor(s.report_id) : null;
+          const incident = model ? model.incident : { uuid: 'sos-' + s.id, lat: s.lat, lng: s.lng, sev: 'emergency', id: 'SOS', brgy: s.barangay || '', hazard: 'SOS', status: 'reported', corr: 0 };
+          if (el) MapView.mount(el, { center: [s.lat, s.lng], zoom: 16, unbounded: true, tracking: true,
+              incidents: [incident], units: model ? model.units : [], sos: pin }).then(() => {
+            const units = model ? model.units : [];
+            const m = MapView.getMap();
+            if (m && units.length) {
+              const pts = [[s.lat, s.lng]].concat(units.map((u) => [u.lat, u.lng]), units.filter((u) => u.trail && u.trail[0]).map((u) => u.trail[0]));
+              try { m.fitBounds(pts, { paddingTopLeft: [30, 30], paddingBottomRight: [30, 52], maxZoom: 16 }); } catch (e) {}
+            }
           });
         }
       }

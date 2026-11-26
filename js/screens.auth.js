@@ -24,7 +24,8 @@ const UG_AUTH = (function () {
       mail: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>',
       lock: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>',
       user: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
-      phone: I('phone', 17)
+      phone: I('phone', 17),
+      pin: I('pin', 17)
     };
     const lead = opts.icon && ICON[opts.icon] ? '<span class="ua3-ico">' + ICON[opts.icon] + '</span>' : '';
     const toggle = opts.reveal
@@ -126,6 +127,10 @@ const UG_AUTH = (function () {
     const W2 = '192 0 C 130 54 86 114 100 192 C 114 272 150 308 122 386 C 98 452 60 494 72 550 C 78 580 96 595 118 600';
     const W3 = '166 0 C 102 38 62 94 78 174 C 94 252 172 286 148 370 C 122 462 38 478 48 540 C 54 573 74 591 96 600';
     const mask = (w) => 'M 500 0 L ' + w + ' L 500 600 Z';
+    /* the same shape in 0..1 units: it clips the photo, which is an ordinary
+       image layer (never stretched with the SVG) under the water effects */
+    const unit = (d) => d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g, (m, x, y) => (x / 500).toFixed(4) + ' ' + (y / 600).toFixed(4));
+    const photoMask = (w) => unit(mask(w));
     const flow = (fn, begin) => still ? '' : '<animate attributeName="d" dur="11s" begin="' + begin + '" repeatCount="indefinite" calcMode="spline" keyTimes="0;.33;.66;1"' +
       ' keySplines=".45 0 .55 1;.45 0 .55 1;.45 0 .55 1" values="' + [W1, W2, W3, W1].map(fn).join(';') + '"/>';
     const b11 = ph(11);
@@ -136,16 +141,22 @@ const UG_AUTH = (function () {
     const rp = (off) => '-' + (((Date.now() / 1000) + off) % 4.5).toFixed(2) + 's';
     const wave = '<svg class="ua4-wave" viewBox="0 0 500 600" preserveAspectRatio="none" aria-hidden="true">' +
       '<defs><clipPath id="ua4Mask"><path d="' + mask(W1) + '">' + flow(mask, b11) + '</path></clipPath>' +
-        '<linearGradient id="ua4Tone" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7F1D1D" stop-opacity=".55"/><stop offset=".55" stop-color="#450A0A" stop-opacity=".35"/><stop offset="1" stop-color="#0B0B0F" stop-opacity=".8"/></linearGradient>' +
-        '<linearGradient id="ua4Fade" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".65"/></linearGradient>' +
+        '<clipPath id="ua4PhotoMask" clipPathUnits="objectBoundingBox"><path d="' + photoMask(W1) + '">' + flow(photoMask, b11) + '</path></clipPath>' +
+        /* the mood: a low crimson cast, deepening to black */
+        '<linearGradient id="ua4Tone" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7F1D1D" stop-opacity=".42"/><stop offset=".5" stop-color="#2A0808" stop-opacity=".28"/><stop offset="1" stop-color="#050506" stop-opacity=".7"/></linearGradient>' +
+        /* black from the foot (under the caption) and a lighter band at the top */
+        '<linearGradient id="ua4Fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset=".22" stop-color="#000" stop-opacity="0"/>' +
+          '<stop offset=".5" stop-color="#000" stop-opacity=".06"/><stop offset=".8" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity=".75"/></linearGradient>' +
+        /* a vignette that closes in on the rescue at the centre */
+        '<radialGradient id="ua4Vignette" cx=".56" cy=".44" r=".72"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".68"/></radialGradient>' +
         '<radialGradient id="ua4Glint"><stop offset="0" stop-color="#FFE4E6" stop-opacity=".35"/><stop offset="1" stop-color="#FFE4E6" stop-opacity="0"/></radialGradient>' +
         '<pattern id="ua4Rain" width="90" height="140" patternUnits="userSpaceOnUse" patternTransform="rotate(12)">' +
           '<line x1="10" y1="0" x2="10" y2="14" stroke="rgba(255,255,255,.16)" stroke-width="1"/><line x1="58" y1="74" x2="58" y2="84" stroke="rgba(255,255,255,.11)" stroke-width=".9"/>' +
           (still ? '' : '<animateTransform attributeName="patternTransform" type="translate" additive="sum" from="0 0" to="0 140" dur="1.6s" begin="' + ph(1.6) + '" repeatCount="indefinite"/>') +
         '</pattern></defs>' +
       '<g clip-path="url(#ua4Mask)">' +
-        '<image class="ua-kb" style="animation-delay:' + ph(26) + '" href="img/baha.jpg" x="0" y="0" width="500" height="600" preserveAspectRatio="xMidYMid slice"/>' +
-        '<rect width="500" height="600" fill="url(#ua4Tone)" style="mix-blend-mode:multiply"/><rect width="500" height="600" fill="url(#ua4Fade)"/>' +
+        '<rect width="500" height="600" fill="url(#ua4Tone)" style="mix-blend-mode:multiply"/><rect width="500" height="600" fill="url(#ua4Vignette)"/>' +
+        '<rect width="500" height="600" fill="url(#ua4Fade)"/>' +
         '<ellipse class="ua-glint" style="animation-delay:' + ph(14) + '" cx="340" cy="190" rx="190" ry="130" fill="url(#ua4Glint)"/>' +
         '<rect class="ua4-rain" width="520" height="620" x="-10" y="-10" fill="url(#ua4Rain)"/>' +
         '<g class="ua4-ripples">' + ripple(205, 470, rp(0)) + ripple(270, 520, rp(1.5)) + ripple(175, 565, rp(3)) + ripple(320, 460, rp(2.2)) + ripple(240, 585, rp(.8)) + ripple(150, 505, rp(3.6)) + '</g>' +
@@ -178,7 +189,10 @@ const UG_AUTH = (function () {
             '<div class="ua4-sos">' + I('alert', 14) + '<span>In an emergency?</span><a href="tel:911">Call 911</a><a href="tel:0756322222">LDRRMO (075) 632-2222</a></div>' +
           '</div>' +
         '</section>' +
-        '<section class="ua4-art" aria-hidden="true">' + wave +
+        '<section class="ua4-art" aria-hidden="true">' +
+          /* the photo at its own proportions, clipped to the wave; the SVG on
+             top carries the tint, the fades, the rain and the ripples */
+          '<div class="ua4-photo"><img class="ua4-kb" style="animation-delay:' + ph(26) + '" src="img/rescue.jpg" alt=""></div>' + wave +
           '<div class="ua4-cap"><h2>Report. Respond.<br>Recover, together.</h2>' +
             '<ul>' + feats.map((f) => '<li>' + I(f[0], 16) + '<span>' + esc(f[1]) + '</span></li>').join('') + '</ul></div>' +
         '</section>' +
@@ -192,7 +206,7 @@ const UG_AUTH = (function () {
       ['truck', 'Follow the team sent to you, live'], ['wifioff', 'Keeps working when the signal drops']];
     return '<div class="ug ug-auth ug-auth3">' +
       '<aside class="ua3-hero" aria-hidden="true">' +
-        '<img class="ua3-photo" src="img/baha.jpg" alt="">' +
+        '<img class="ua3-photo" src="img/rescue.jpg" alt="">' +
         '<i class="ua3-shade"></i>' +
         '<div class="ua3-top">' +
           '<span class="ua3-brand">' + UG.brandMark(40) + '<span><b>Uni<em>Guard</em></b><small>Lingayen · Unified DRRM System</small></span></span>' +
@@ -265,6 +279,15 @@ const UG_AUTH = (function () {
         error: a.phoneError || ''
       }) +
       selectField('barangay_id', 'Barangay', barangays, f.barangay_id, 'Select your barangay so your reports can be routed to the appropriate response team.') +
+      /* where responders go if an SOS is sent with location off (migration 092) */
+      field('homeAddress', 'Home Address', { value: f.homeAddress, ph: 'House no., street, purok', ac: 'street-address', icon: 'pin',
+        help: 'If you send an SOS with location off, responders go here.' }) +
+      field('homeLandmark', 'Nearby Landmark (optional)', { value: f.homeLandmark, ph: 'For example: blue gate beside the chapel' }) +
+      '<div class="ua-homepin">' + (f.homeLat != null
+        ? '<span class="ua-homepin-on">' + I('check', 14) + 'Home pinned on the map</span><button type="button" class="ug-auth-link" data-act="signup-home-pin" data-v="clear">Remove</button>'
+        : '<button type="button" class="ug-btn ug-btn--sm ug-btn--ghost" data-act="signup-home-pin"' + (a.homeLocating ? ' disabled' : '') + '>' + I('target', 14) +
+            (a.homeLocating ? 'Finding your location…' : 'I\'m at home: pin my location') + '</button><span class="ug-help">Optional. Helps the team find your house.</span>') +
+      '</div>' +
       '<div class="ug-auth-2col">' +
         field('password', 'Password', { type: 'password', value: f.password, ph: 'At least 8 characters', ac: 'new-password', reveal: true, revealed: a.showPassword }) +
         field('confirm', 'Confirm Password', { type: 'password', value: f.confirm, ph: 'Repeat password', ac: 'new-password' }) +

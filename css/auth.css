@@ -518,3 +518,36 @@
 /* the original, longer sign-in title */
 .ua4-head h1 { font-size: 30px; line-height: 1.18; max-width: 420px; }
 @media (max-width: 767px) { .ua3-head h1 { font-size: 24px; line-height: 1.2; } }
+
+/* ======================================================================
+   Desktop sign-in photo (Nov 2026): an ordinary image layer at its own
+   proportions (never stretched), clipped to the moving wave
+   (#ua4PhotoMask). Framed on the whole rescue, the helmeted rescuer, the
+   boat with the children and the man in white, not on one person. The
+   SVG above it adds the crimson cast, the vignette, the black fades, the
+   rain and the ripples. */
+.ua4-photo { position: absolute; inset: 0; overflow: hidden; clip-path: url(#ua4PhotoMask); background: #07070A; }
+/* wider than tall but not zoomed to fill the panel: the whole group fits
+   beside the wave, and the foot of the photo sinks into black water, where
+   the caption sits */
+.ua4-photo img { display: block; width: 100%; aspect-ratio: 1.15 / 1; max-height: 100%; object-fit: cover; object-position: 5% 40%;
+  filter: saturate(.85) contrast(1.12) brightness(.9); transform: scale(1.02); transform-origin: 40% 40%;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 58%, rgba(0, 0, 0, .55) 80%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 58%, rgba(0, 0, 0, .55) 80%, transparent 100%); }
+.ua4-art > .ua4-wave { z-index: 1; }
+.ua4-art > .ua4-cap { z-index: 2; }
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  /* a slow drift, kept wide so the group stays in frame */
+  .ua4 .ua4-kb { animation: ua4-drift 26s ease-in-out infinite alternate; }
+}
+@keyframes ua4-drift { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.07) translate(-1.2%, -.8%); } }
+/* a tall panel (narrow, tall windows): the photo grows to at least 62% of the
+   height instead of leaving a long black band, and centres on the group */
+.ua4-photo { container-type: size; }
+@supports (height: 1cqh) {
+  .ua4-photo img { aspect-ratio: auto; height: min(100cqh, max(87cqw, 62cqh)); max-height: none; }
+}
+@container (max-aspect-ratio: 3 / 4) { .ua4-photo img { object-position: 30% 40%; } }
+@container (max-aspect-ratio: 1 / 2) { .ua4-photo img { object-position: 36% 40%; } }
+/* phones: the same framing on the whole rescue */
+.ua3-photo { object-position: 40% 42%; }

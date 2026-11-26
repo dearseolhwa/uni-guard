@@ -135,7 +135,7 @@ export async function verifyRoles(db) {
   assert.deepEqual(monitoringSos,
     [{sos_id:noGPS.id,report_id:null,type:'sa.sos_record',audience:'super_admin',push_status:null}]);
   assert.deepEqual(await runAs(superAdmin, 'select id from public.list_pending_sos_receipts() where id=$1', [noGPS.id]), []);
-  await assert.rejects(runAs(superAdmin, "select public.update_sos_status($1,'acknowledged')", [noGPS.id]), /outside your duty area/);
+  await assert.rejects(runAs(superAdmin, "select public.update_sos_status($1,'acknowledged')", [noGPS.id]), /Duty officers acknowledge and resolve SOS/);
   assert.deepEqual(await runAs(official, 'select id from public.list_pending_sos_receipts() where id=$1', [noGPS.id]), [{id:noGPS.id}]);
 
   const [sosEntry] = await runAs(superAdmin,

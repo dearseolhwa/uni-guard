@@ -118,7 +118,10 @@ const Repo = (function () {
       brgy: r.barangay || '',
       brgy_id: r.barangay_id || null,
       area: r.area || r.barangay || '',
-      status: r.status || 'reported',
+      /* closed automatically after 3 days unverified (migration 067). Shown that
+         way here too, so an old report never sits in the open queue when the
+         server's scheduled sweep has not run yet. */
+      status: lapsed(r) ? 'rejected' : (r.status || 'reported'),
       sev: r.severity || 'advisory',
       created_at: r.created_at,
       time: UG_UTIL.relTime(r),
@@ -146,10 +149,15 @@ const Repo = (function () {
       verified_by_role: r.verified_by_role || '',
       verified_at: r.verified_at || null,
       resolved_at: r.resolved_at || null,
-      /* closed automatically after 3 days unverified (migration 067) */
       expired_at: r.expired_at || null,
-      expired: !!r.expired_at
+      expired: !!r.expired_at || lapsed(r)
     };
+  }
+  /* still "reported" three days on: the server will close it as expired (067) */
+  const REPORT_TTL_MS = 3 * 86400000;
+  function lapsed(r) {
+    return !r.expired_at && (r.status || 'reported') === 'reported' && !!r.created_at &&
+      Date.now() - Date.parse(r.created_at) > REPORT_TTL_MS;
   }
 
   function toAdvisory(a) {
@@ -171,6 +179,40 @@ const Repo = (function () {
       alert_type: a.alert_type || 'general',
       language: a.language || 'en'
     };
+  }
+
+  /* The GPS trail (migration 091) of every team still responding, oldest point
+     first: { dispatchId: [[lat, lng], ...] }. The maps draw it solid behind
+     the moving car. Without 091 the maps show the car alone. */
+  async function loadTracks(c, rows) {
+    const ids = (rows || []).filter((d) => d.last_lat != null && !['done', 'declined'].includes(d.dispatch_status))
+      .map((d) => d.id).slice(0, 60);
+    if (!ids.length) return {};
+    try {
+      const { data, error } = await c.from('dispatch_track_points').select('dispatch_id,lat,lng')
+        .in('dispatch_id', ids).order('recorded_at', { ascending: true }).limit(6000);
+      if (error) return UG.DATA.tracks || {};
+      const out = {};
+      (data || []).forEach((p) => { (out[p.dispatch_id] = out[p.dispatch_id] || []).push([p.lat, p.lng]); });
+      return out;
+    } catch (e) { return UG.DATA.tracks || {}; }
+  }
+
+  /* Old announcements leave every list. An advisory ends at its expires_at;
+     one without an end date is shown for 7 days (30 for preparedness tips).
+     A link to an older one (a notification) still opens it (loadAdvisory). */
+  const DAY_MS = 86400000;
+  function advisoryIsCurrent(a) {
+    const now = Date.now();
+    const ends = Date.parse(a.expires_at || '');
+    if (!isNaN(ends)) return ends > now;
+    const at = Date.parse(a.created_at || '');
+    return isNaN(at) || now - at < (a.kind === 'preparedness' ? 30 : 7) * DAY_MS;
+  }
+  /* road work that ended more than a day ago is over, whatever its status says */
+  function roadWorkIsCurrent(r) {
+    const ends = Date.parse(r.expected_end || '');
+    return isNaN(ends) || Date.now() - ends < DAY_MS;
   }
 
   function toCenter(c) {
@@ -223,6 +265,9 @@ const Repo = (function () {
       acknowledged_at: s.acknowledged_at || null, resolved_by_name: s.resolved_by_name || '', resolved_at: s.resolved_at || null,
       /* Retains the legacy expiry marker for SOS alerts closed before migration 069. */
       expired_at: s.expired_at || null, expired: !!s.expired_at,
+      /* where responders are going (migration 092): 'gps' | 'landmark' | 'home' | 'barangay' */
+      landmark: s.landmark || '',
+      location_source: s.location_source || (s.lat == null || s.lng == null ? 'barangay' : 'gps'),
       time: UG_UTIL.relTime(s)
     };
   }
@@ -621,12 +666,14 @@ const Repo = (function () {
         const byReport = {};
         (dispatches.data || []).forEach((d) => { (byReport[d.report_id] = byReport[d.report_id] || []).push(d); });
         UG.DATA.dispatches = byReport;
+        UG.DATA.tracks = await loadTracks(c, dispatches.data);
+        if (!current()) return state;
       }
       if (units && !units.error) {
         UG.DATA.unitsById = {};
         (units.data || []).forEach((u) => { UG.DATA.unitsById[u.id] = u; });
       }
-      if (!advisories.error) UG.DATA.advisories = (advisories.data || []).map(toAdvisory);
+      if (!advisories.error) UG.DATA.advisories = (advisories.data || []).map(toAdvisory).filter(advisoryIsCurrent);
       if (!centers.error) UG.DATA.centers = (centers.data || []).map(toCenter);
       if (!hotlines.error) UG.DATA.hotlines = (hotlines.data || []).map(toHotline);
       if (!notifications.error) UG.DATA.notifications = (notifications.data || []).map(toNotification);
@@ -640,7 +687,7 @@ const Repo = (function () {
       if (beneficiaries && !beneficiaries.error && beneficiaries.data) UG.DATA.beneficiaries = beneficiaries.data.map(toBeneficiary);
       if (guides && !guides.error && guides.data) UG.DATA.guides = guides.data.map(toGuide);
       if (faqs && !faqs.error && faqs.data) UG.DATA.faqs = faqs.data.map(toFaq);
-      if (roadWork && !roadWork.error && roadWork.data) UG.DATA.roadWork = roadWork.data.map(toRoadWork);
+      if (roadWork && !roadWork.error && roadWork.data) UG.DATA.roadWork = roadWork.data.map(toRoadWork).filter(roadWorkIsCurrent);
       if (roadStatus && !roadStatus.error && roadStatus.data) UG.DATA.roadStatus = roadStatus.data.map(toRoadStatus);
       if (!subscriptions?.error) UG.DATA.subscribedDevices = subscriptions?.count ?? subscriptions?.data ?? 0;
       UG.DATA.scope = { role: role, barangay_id: brgyId };
@@ -1839,6 +1886,33 @@ const Repo = (function () {
     await loadAll();
   }
 
+  /* the resident's home address and optional pin (migration 092): where
+     responders go when an SOS has no live location */
+  async function setMyHome(home) {
+    const c = client();
+    if (!c) throw new Error('Connect to the internet to save your home address.');
+    const { data, error } = await c.rpc('set_my_home', {
+      p_address: home.address || '', p_landmark: home.landmark || '',
+      p_lat: home.lat == null ? null : home.lat, p_lng: home.lng == null ? null : home.lng
+    });
+    if (error) fail(error);
+    return data;
+  }
+  /* add live GPS (the sender only) or a landmark (the sender or duty
+     officers) to an SOS already sent (migration 092) */
+  async function updateSosLocation(id, loc) {
+    const c = client();
+    if (!c) throw new Error('Connect to the internet to update the SOS location.');
+    const { data, error } = await c.rpc('update_sos_location', {
+      p_sos_id: id, p_lat: loc.lat == null ? null : loc.lat, p_lng: loc.lng == null ? null : loc.lng,
+      p_accuracy: loc.accuracy == null ? null : loc.accuracy, p_landmark: loc.landmark == null ? null : loc.landmark
+    });
+    if (error) fail(error);
+    const row = (UG.DATA.sosLog || []).find((x) => x.id === id);
+    if (row && data) Object.assign(row, { lat: data.lat, lng: data.lng, landmark: data.landmark, location_source: data.location_source });
+    return data;
+  }
+
   async function submitSos(payload, upload) {
     const c = upload ? upload.client : client();
     if (!c) {
@@ -2062,7 +2136,7 @@ const Repo = (function () {
   }
 
   return {
-    client, online, queueUploadSession, state, onChange, resetScopedData, findReport, listMyReports, loadReport, findAdvisory, loadAdvisory,
+    client, online, queueUploadSession, setMyHome, updateSosLocation, state, onChange, resetScopedData, findReport, listMyReports, loadReport, findAdvisory, loadAdvisory,
     loadAll, forceReload, subscribe, unsubscribe, setRefreshGate, scheduleRefresh, autoDispatch, rateReport, reportHandlers,
     createReport, uploadPhoto, signedPhotoUrl, corroborate, advanceStatus, lguVerify, barangayAt, reportHistory, updateReport,
     createAdvisory, updateCenter, setShelterOccupancy, createCenter, createHotline, updateHotline, deleteHotline,

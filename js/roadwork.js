@@ -73,16 +73,18 @@ const UG_ROADWORK = (function () {
     return '<div class="ug-col" style="gap:14px">' +
       '<div><div class="ug-lab">Road Conditions</div>' +
       '<h2 style="font-size:18px;margin-top:3px">Road Work & Road Status</h2>' +
-      '<p class="ug-dim" style="font-size:12px;margin-top:5px;line-height:1.5">Active road work posts from the LGU and the live road-status overlay. Tap a road-closed marker on the map to see why.</p></div>' +
+      '</div>' +
 
       '<div class="ug-card"><div class="ug-card-h"><h3>Active Road Work</h3><span class="ug-chip is-on">' + list.length + ' posts</span></div>' +
+        /* each post opens its details (roadWorkModal) */
         '<div class="ug-card-b ug-col" style="gap:11px">' + (list.length ? list.map((r) =>
-          '<div class="ug-rowf ug-gap10" style="gap:10px;align-items:flex-start">' +
+          '<button class="ug-rowf ug-gap10 rwk-row" data-act="open-roadwork" data-id="' + esc(r.id) + '">' +
             '<span style="color:var(--ug-warning);display:flex">' + I('road', 18) + '</span>' +
             '<div style="min-width:0;flex:1"><div style="font-size:13px;font-weight:600">' + esc(r.title) + '</div>' +
               '<div class="ug-dim" style="font-size:12px;line-height:1.5;margin-top:3px">' + esc(r.description) + '</div>' +
               '<div class="r-m"><span>' + I('pin', 12) + esc(r.barangay) + '</span>' +
-                '<span>' + I('clock', 12) + (r.expected_end ? 'Until ' + fmt(r.expected_end) : 'Until further notice') + '</span></div></div></div>').join('') :
+                '<span>' + I('clock', 12) + (r.expected_end ? 'Until ' + fmt(r.expected_end) : 'Until further notice') + '</span></div></div>' +
+            '<span class="ug-dimmer" style="display:flex;align-self:center">' + I('chevron', 16) + '</span></button>').join('') :
           '<div class="ug-empty"><span class="e-ico">' + I('road', 20) + '</span>' +
           '<div style="font-size:13px;font-weight:600;color:var(--ug-ink-2)">No Active Road Work</div>' +
           '<div class="ug-dim" style="font-size:11px">The road is clear municipality-wide.</div></div>') + '</div></div>' +
@@ -128,6 +130,26 @@ const UG_ROADWORK = (function () {
         '<button class="ug-btn" data-modal-close>Close</button>' +
         (isStaff ? '<button class="ug-btn ug-btn--signal" data-act="rs-edit" data-id="' + esc(r.id) + '">' + I('settings', 13) + 'Edit</button>' : '')
     });
+  }
+
+  /* one road work post (from the list or a notification) */
+  function roadWorkModal(id) {
+    const r = (UG.DATA.roadWork || []).find((x) => String(x.id) === String(id));
+    if (!r) return false;
+    const kv = (k, v) => v ? '<div class="ug-rowf ug-between" style="gap:12px;font-size:13px;padding:7px 0;border-bottom:1px solid var(--ug-line)"><span class="ug-dim">' + esc(k) + '</span><span style="text-align:right;font-weight:600">' + esc(v) + '</span></div>' : '';
+    const pos = typeof r.lat === 'number' && typeof r.lng === 'number' && UG_GEO.canNavigate(r.lat, r.lng);
+    UG_FEATURES.modal({
+      title: r.title || 'Road work',
+      body:
+        (r.description ? '<p style="margin:0 0 12px;font-size:13px;line-height:1.55">' + esc(r.description) + '</p>' : '') +
+        kv('Road', r.road_name) +
+        kv('Where', r.citywide ? 'Municipality-wide' : [r.barangay, r.address].filter(Boolean).join(' · ')) +
+        kv('Starts', r.expected_start ? fmt(r.expected_start) : '') +
+        kv('Until', r.expected_end ? fmt(r.expected_end) : 'Until further notice') +
+        (pos ? '<a class="ug-waze-btn" style="margin-top:12px;display:inline-flex" target="_blank" rel="noopener noreferrer" href="' + UG_GEO.wazeUrl(r.lat, r.lng) + '">' + I('route', 13) + ' Open in Waze</a>' : ''),
+      footer: '<button class="ug-btn" data-modal-close>Close</button>'
+    });
+    return true;
   }
 
   /* --------------------------------------------------------------- LGU */
@@ -228,5 +250,5 @@ const UG_ROADWORK = (function () {
       '<div class="ug-rowf ug-gap8" style="gap:8px">' + (actions || '') + '</div></div>';
   }
 
-  return { mRoadwork, dRoadwork, roadDetailModal, statusBadge, fmt, head };
+  return { mRoadwork, dRoadwork, roadDetailModal, roadWorkModal, statusBadge, fmt, head };
 })();

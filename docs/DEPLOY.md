@@ -331,9 +331,10 @@ issued notices in the inbox.
 ### Super Admin monitoring
 
 Run the [migration checker](CHECK-SUPABASE-MIGRATIONS.sql) and apply any missing
-files in order through [089](../migrations/089_super_admin_monitoring.sql).
-Redeploy `emergency-delivery` using the command above before running 089, then
-publish web build `uniguard-v579`.
+files in order through [094](../migrations/094_lgu_hotline_management.sql).
+Redeploy `emergency-delivery` using the command above before running
+[089](../migrations/089_super_admin_monitoring.sql) if it is still missing.
+Publish web build `uniguard-v638` after all missing migrations are installed.
 
 Super Admin accounts receive quiet in-app notices for newly filed hazard reports
 and SOS. Open **Records** from the Super Admin home to review older incidents,
@@ -344,7 +345,7 @@ responding units and duty staff retain their own emergency alerts.
 ## 1. Database
 
 For a fresh database, apply the files in `migrations/` in filename order, from
-`001_align_core_tables.sql` through `089_super_admin_monitoring.sql`.
+`001_align_core_tables.sql` through `094_lgu_hotline_management.sql`.
 `000_inspect_current_schema.sql` is optional and read-only. Use the SQL Editor
 and record each full filename. Migration 011 installs `pg_trgm` before creating
 its index. Apply `045_super_admin_improvements.sql`, followed by 046 and 047. Migration 043 promotes the account matching its

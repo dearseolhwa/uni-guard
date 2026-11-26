@@ -17,12 +17,6 @@
 }
 .ug-bg :is(.bg-btn--solid, .ug-btn--signal):is(:hover, :focus-visible) svg { color: #fff !important; }
 
-/* top menu: the current section stays solid in the portal colour
-   (charcoal / navy / gold) so it is clear where you are */
-.ug-bg .bg-nav button.is-on { background: var(--bg-navy); color: #fff; font-weight: 600; box-shadow: 0 1px 2px rgba(var(--bg-ink-rgb),.15); }
-.ug-bg .bg-nav button.is-on:hover { background: var(--bg-mid); }
-.ug-bg .bg-nav button.is-on i { background: rgba(255,255,255,.2); color: #fff; font-weight: 700; }
-
 /* main buttons: Declare Emergency, Incident Queue, Command View, Dispatch, ... */
 .ug-bg .bg-btn--solid, .ug-bg .bg-qa--solid, .ug-bg .bg-rt.is-on,
 .ug-bg .bg-page .ug-btn--signal, .ug-bg :is(.bg-page) .iq-act .ug-btn--signal {
@@ -177,10 +171,10 @@ html[data-portal="admin"] .ug-bg :is(.an-bar i, .rl-bar i, .sc-bar i) { backgrou
 /* hide the scroll bars around the console frames (the page still scrolls
    with the wheel, touch and keyboard) */
 html, body, #ug-root, .ug-frame, .ug-scroll, .ug-d-body, .bg-body,
-.ug-sa .sa-main, .ug-sa .sa-side, .ug-sa .sa-pulse-scroll, .dp-body { scrollbar-width: none; -ms-overflow-style: none; }
+.ug-sa .sa-main, .ug-sa .sa-pulse-scroll, .dp-body { scrollbar-width: none; -ms-overflow-style: none; }
 html::-webkit-scrollbar, body::-webkit-scrollbar, #ug-root::-webkit-scrollbar, .ug-frame::-webkit-scrollbar,
 .ug-scroll::-webkit-scrollbar, .ug-d-body::-webkit-scrollbar, .bg-body::-webkit-scrollbar,
-.ug-sa .sa-main::-webkit-scrollbar, .ug-sa .sa-side::-webkit-scrollbar, .ug-sa .sa-pulse-scroll::-webkit-scrollbar, .dp-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.ug-sa .sa-main::-webkit-scrollbar, .ug-sa .sa-pulse-scroll::-webkit-scrollbar, .dp-body::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
 /* rounded console frame: the layer behind it must not paint a square of
    grey over the backdrop, or the frame's corners look square */

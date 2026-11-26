@@ -17,23 +17,40 @@ const UG_BRGY = (() => {
 
   /* the barangay official's sections, the same routes the console sidebar
      gives this role (js/screens.js DNAV) */
+  /* ordered by urgency: respond to people in danger first, then what the
+     public needs to know, then the records (NAV_GROUP draws the headings) */
   const NAV = [
-    ['dashboard', 'Home', 'Home'], ['incidents', 'Incidents', 'Incidents'], ['advisories', 'Advisories', 'Advisories'],
-    ['relief', 'Relief', 'Relief'], ['centers', 'Shelters', 'Shelters'], ['roadwork', 'Road Work', 'Roads'],
-    ['response-team', 'Response Team', 'Team'], ['sos', 'SOS Log', 'SOS'], ['hotlines', 'Hotlines', 'Hotlines'],
+    ['dashboard', 'Home', 'Home'],
+    ['sos', 'SOS Log', 'SOS'], ['incidents', 'Incidents', 'Incidents'], ['response-team', 'Response Team', 'Team'],
+    ['advisories', 'Advisories', 'Advisories'], ['centers', 'Shelters', 'Shelters'], ['relief', 'Relief', 'Relief'],
+    ['roadwork', 'Road Work', 'Roads'], ['hotlines', 'Hotlines', 'Hotlines'],
     ['analytics', 'Analytics', 'Analytics'], ['reporting', 'Reports', 'Reports']
   ];
-  const MENU = [['notifications', 'Notifications', 'bell'], ['settings', 'Settings', 'settings']];
+  /* the sidebar's headings: which group each section belongs to */
+  const NAV_GROUP = { sos: 'Respond', incidents: 'Respond', 'response-team': 'Respond', 'dispatch-units': 'Respond',
+    advisories: 'Inform the public', centers: 'Inform the public', relief: 'Inform the public', roadwork: 'Inform the public', hotlines: 'Inform the public',
+    analytics: 'Insights', reporting: 'Insights' };
+  /* Notifications are behind the bell in the header, not in the menu */
+  const MENU = [['settings', 'Settings', 'settings']];
+  /* the sidebar's icon for each section (js/rail.js) */
+  const NAV_ICON = { dashboard: 'home', incidents: 'alert', advisories: 'megaphone', relief: 'relief', centers: 'shelter',
+    roadwork: 'road2', 'response-team': 'shield', 'dispatch-units': 'truck', sos: 'sos', hotlines: 'phone',
+    analytics: 'layers', reporting: 'doc' };
+  /* the header title for routes that are not in the sidebar */
+  const TITLE = { dashboard: 'Home', notifications: 'Notifications', settings: 'Settings', guides: 'Preparedness Guides',
+    faqs: 'FAQs', 'others-review': '"Others" Review', reporting: 'Reports & Documents', map: 'Hazard Map', offline: 'Offline Sync',
+    users: 'User Management', audit: 'Audit Log', 'response-team': 'Response Team', 'dispatch-units': 'Dispatch Units' };
   /* LDRRMO staff: the sections the console sidebar gives lgu_ldrrmc
      (js/screens.js DNAV); the rest sit in the menu */
   const NAV_LGU = [
-    ['dashboard', 'Home', 'Home'], ['incidents', 'Incidents', 'Incidents'], ['advisories', 'Advisories', 'Advisories'],
-    ['relief', 'Relief', 'Relief'], ['centers', 'Shelters', 'Shelters'], ['roadwork', 'Road Work', 'Roads'],
-    ['dispatch-units', 'Dispatch Units', 'Units'], ['sos', 'SOS Log', 'SOS'], ['hotlines', 'Hotlines', 'Hotlines'],
+    ['dashboard', 'Home', 'Home'],
+    ['sos', 'SOS Log', 'SOS'], ['incidents', 'Incidents', 'Incidents'], ['dispatch-units', 'Dispatch Units', 'Units'],
+    ['advisories', 'Advisories', 'Advisories'], ['centers', 'Shelters', 'Shelters'], ['relief', 'Relief', 'Relief'],
+    ['roadwork', 'Road Work', 'Roads'], ['hotlines', 'Hotlines', 'Hotlines'],
     ['analytics', 'Analytics', 'Analytics']
   ];
   const MENU_LGU = [['guides', 'Preparedness guides', 'guide'], ['faqs', 'FAQs', 'faq'], ['others-review', '"Others" review', 'help'],
-    ['reporting', 'Situation reports', 'doc'], ['notifications', 'Notifications', 'bell'], ['settings', 'Settings', 'settings']];
+    ['reporting', 'Situation reports', 'doc'], ['settings', 'Settings', 'settings']];
   /* Super Admin only (the database enforces the same, migration 043) */
   const MENU_SUPER = [['users', 'User Management', 'users'], ['audit', 'Audit Log', 'clock'], ['admin-home', 'Admin console', 'shield']];
 
@@ -88,42 +105,63 @@ const UG_BRGY = (() => {
       '</div></span>';
   }
 
+  /* counts beside the sections: open incidents in scope, active advisories,
+     open shelters, open SOS calls (shown red) */
+  function navCounts(s, V) {
+    const brgy = s.barangay || '';
+    return {
+      incidents: (U.DATA.incidents || []).filter((i) => (V.lgu || !s.barangay_id || !i.brgy_id || i.brgy_id === s.barangay_id) && i.status !== 'resolved' && i.status !== 'rejected').length,
+      advisories: (U.DATA.advisories || []).length,
+      centers: (U.DATA.centers || []).filter((c) => (V.lgu || !brgy || c.brgy === brgy) && c.status === 'open').length,
+      sos: sosOpen()
+    };
+  }
+
+  /* the shared sidebar (js/rail.js): navy for the barangay, charcoal for the
+     LDRRMO, gold for the Super Admin working in the console */
+  function rail(st, V) {
+    const s = st.session || {};
+    const route = activeRoute(st.route);
+    const counts = navCounts(s, V);
+    const items = V.nav.map((n) => ({ attrs: A('nav', attr({ route: n[0] })), icon: I(NAV_ICON[n[0]] || 'info', 20), label: n[1],
+      on: route === n[0], count: counts[n[0]] || 0, alert: n[0] === 'sos' }));
+    /* one plain list in order of urgency: no group titles or dividers */
+    const grouped = [{ items: items }];
+    const groups = V.sup
+      ? [{ title: 'Super Admin', items: [{ attrs: A('nav', attr({ route: 'admin-home' })), icon: I('shield', 20), label: 'Main screen' }] }].concat(grouped)
+      : grouped;
+    return UG_RAIL.html({
+      theme: V.sup ? 'admin' : V.lgu ? 'command' : 'barangay', id: 'ug-console-nav', label: 'Sections',
+      brand: V.sup ? { attrs: A('nav', attr({ route: 'admin-home' })), label: 'Go to the Super Admin main screen', sub: 'Super Admin' }
+        : { attrs: A('nav', attr({ route: 'dashboard' })), label: 'Go to Home', sub: V.lgu ? 'LDRRMO' : (s.barangay ? 'Brgy. ' + s.barangay : 'Barangay') },
+      groups: groups,
+      user: { initial: UG_RAIL.initial(s.name, V.lgu ? 'L' : 'B'), name: s.name || (V.lgu ? 'LDRRMO Officer' : 'Barangay Official'),
+        sub: V.sup ? 'Super Admin' : V.lgu ? 'LDRRMO Staff' : 'Barangay official' }
+    });
+  }
+
   function topbar(st) {
     const s = st.session || {};
     const V = variant(st);
     const route = activeRoute(st.route);
     const unread = (U.DATA.notifications || []).filter((n) => n.unread).length;
     const live = typeof Repo !== 'undefined' && Repo.state && Repo.state.source === 'supabase';
-    /* counts beside the sections, as in the React top bar: open incidents in
-       scope, active advisories, open shelters */
-    const brgy = s.barangay || '';
-    const counts = {
-      incidents: (U.DATA.incidents || []).filter((i) => (V.lgu || !s.barangay_id || !i.brgy_id || i.brgy_id === s.barangay_id) && i.status !== 'resolved' && i.status !== 'rejected').length,
-      advisories: (U.DATA.advisories || []).length,
-      centers: (U.DATA.centers || []).filter((c) => (V.lgu || !brgy || c.brgy === brgy) && c.status === 'open').length,
-    };
+    const title = TITLE[route] || ((V.nav.find((n) => n[0] === route) || [])[1]) || '';
     return '<header class="bg-top">' +
+      /* phones: the brand (the sidebar carries it on wider screens) */
       (V.sup
-        /* Super Admin: the brand and the round back button return to the main screen */
-        /* Super Admin: just the brand; it returns to the Super Admin screen (the
-           bottom bar's Overview does too) */
         ? '<div class="bg-brand bg-brand--sup"><button class="bg-brand-in"' + A('nav', attr({ route: 'admin-home' })) + ' aria-label="Go to the Super Admin main screen" title="Super Admin main screen">' + U.brandMark(26) +
             '<span class="bg-word">Uni<em>Guard</em></span></button></div>'
         : '<button class="bg-brand"' + A('nav', attr({ route: 'dashboard' })) + ' aria-label="Go to Home">' + U.brandMark(26) +
             '<span class="bg-word">Uni<em>Guard</em></span>' +
             (V.chip ? '<span class="bg-chip">' + esc(V.chip) + '</span>' : '') + '</button>') +
-      '<nav class="bg-nav" aria-label="Sections"><div>' + V.nav.map((n) =>
-        '<button class="' + (route === n[0] ? 'is-on' : '') + '"' + (route === n[0] ? ' aria-current="page"' : '') + A('nav', attr({ route: n[0] })) + '>' +
-          '<span class="bg-l">' + n[1] + '</span><span class="bg-s">' + n[2] + '</span>' +
-          (n[0] === 'sos' && sosOpen() ? '<b>' + sosOpen() + '</b>' : counts[n[0]] ? '<i>' + (counts[n[0]] > 99 ? '99+' : counts[n[0]]) + '</i>' : '') + '</button>').join('') + '</div>' +
-        /* arrows on the faded sides: there are more sections that way */
-        '<button class="bg-nav-arr bg-nav-arr--l" tabindex="-1" aria-label="Show earlier sections" title="More sections"' + A('bg-nav-scroll', attr({ dir: '-1' })) + '>' + I('chevron', 14) + '</button>' +
-        '<button class="bg-nav-arr bg-nav-arr--r" tabindex="-1" aria-label="Show more sections" title="More sections"' + A('bg-nav-scroll', attr({ dir: '1' })) + '>' + I('chevron', 14) + '</button>' +
-      '</nav>' +
+      '<h2 class="bg-title">' + esc(title) + '</h2>' +
       '<div class="bg-right">' +
         liveMenu(live) +
-        '<button class="bg-ibtn' + (route === 'notifications' ? ' is-on' : '') + '"' + A('nav', attr({ route: 'notifications' })) + ' aria-label="Notifications" title="Notifications">' + I('bell', 16) +
-          (unread ? '<span class="bg-dot">' + (unread > 9 ? '9+' : unread) + '</span>' : '') + '</button>' +
+        /* the bell opens the notification panel (js/screens.js notifPanel) */
+        '<span class="ug-nwrap"><button class="bg-ibtn' + (route === 'notifications' || st.notifPanel ? ' is-on' : '') + '"' + A('notif-panel') +
+          ' aria-label="Notifications' + (unread ? ', ' + unread + ' unread' : '') + '" title="Notifications" aria-haspopup="dialog" aria-expanded="' + !!st.notifPanel + '">' + I('bell', 16) +
+          (unread ? '<span class="bg-dot">' + (unread > 9 ? '9+' : unread) + '</span>' : '') + '</button>' + UG_SCREENS.notifPanel(st) + '</span>' +
         /* phones: the Menu drawer opens from the header (the bottom bar keeps five sections) */
         '<button class="bg-ibtn bg-pm-open' + (st.bgMenu ? ' is-on' : '') + '"' + A('bg-pmenu') + ' aria-label="Menu" aria-haspopup="dialog" aria-controls="bg-pm" aria-expanded="' + !!st.bgMenu + '">' + I('menu', 18) + '</button>' +
         /* .ug-wmore + [data-more-panel]: toggle-more opens it, a tap outside closes it */
@@ -153,10 +191,12 @@ const UG_BRGY = (() => {
   const KIND_WORD = { emergency: 'Emergency', warning: 'Warning', advisory: 'Advisory', prepared: 'Preparedness' };
   const STATUS_WORD = { reported: 'Reported', verified: 'Verified', dispatched: 'Dispatched', resolved: 'Resolved', rejected: 'Rejected', expired: 'Expired' };
 
-  function stat(label, value, note, icon, dot, route) {
-    return '<div class="bg-stat' + (route ? ' is-link' : '') + '"' + (route ? ' role="button" tabindex="0" title="Open ' + esc(label.toLowerCase()) + '"' + A('nav', attr({ route: route })) : '') + '><div class="bg-stat-top"><div style="min-width:0"><p class="bg-stat-l">' + esc(label) + '</p>' +
+  /* a figure card; every one opens something: a section (route) or an action (act) */
+  function stat(label, value, note, icon, dot, route, act) {
+    const go = act || (route ? A('nav', attr({ route: route })) : '');
+    return '<div class="bg-stat' + (go ? ' is-link' : '') + '"' + (go ? ' role="button" tabindex="0" title="' + esc(act ? label : 'Open ' + label.toLowerCase()) + '"' + go : '') + '><div class="bg-stat-top"><div style="min-width:0"><p class="bg-stat-l">' + esc(label) + '</p>' +
       '<p class="bg-stat-v">' + esc(String(value)) + '</p></div><span class="bg-stat-icos"><span class="bg-stat-ico">' + I(icon, 18) + '</span>' +
-        (route ? '<span class="bg-stat-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg></span>' : '') + '</span></div>' +
+        (go ? '<span class="bg-stat-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg></span>' : '') + '</span></div>' +
       '<div class="bg-stat-f"><i' + (dot ? ' style="background:' + dot + '"' : '') + '></i><span>' + esc(note) + '</span></div></div>';
   }
   /* the same quick step the console dashboard offers this role */
@@ -227,7 +267,7 @@ const UG_BRGY = (() => {
           '<button class="bg-btn bg-btn--an"' + A('nav', attr({ route: 'analytics' })) + '>' + I('layers', 14) + '<span class="bg-an-t">' + (V.lgu ? 'Analytics' : 'Barangay Analytics') + '</span>' +
             '<small class="bg-an-s">Trends, response times and hotspots</small>' + '<i class="bg-an-c">' + I('chevron', 16) + '</i></button>' +
           /* declaring an emergency is the LGU's (RPC declare_emergency, migration 009) */
-          (V.lgu ? '<button class="bg-btn bg-btn--solid"' + A('declare') + '>' + I('alert', 14) + 'Declare Emergency</button>'
+          (V.lgu ? '<button class="bg-btn bg-btn--solid bg-btn--emergency"' + A('declare') + '>' + I('alert', 14) + 'Declare Emergency</button>'
             : '<button class="bg-btn bg-btn--solid bg-btn--queue"' + A('nav', attr({ route: 'incidents' })) + '>' + I('alert', 14) + 'Incident Queue</button>') +
         '</div></div>' +
 
@@ -235,7 +275,7 @@ const UG_BRGY = (() => {
         stat('Active incidents', active.length, V.lgu ? 'Live from the incident queue' : 'Open in ' + where, 'alert', null, 'incidents') +
         stat('Units deployed', units, V.lgu ? 'Assigned responders' : 'Barangay responders assigned', 'users', null, V.lgu ? 'dispatch-units' : 'response-team') +
         stat('Critical areas', critical, critical ? 'Emergency severity, not resolved' : 'No emergency-level reports', 'shieldx', critical ? '#C0392B' : '#059669', 'incidents') +
-        stat('System status', live ? 'Live' : 'Offline', live ? 'Realtime connected' : 'Showing saved data', 'radar', live ? '#059669' : '#E9B872') +
+        stat('System status', live ? 'Live' : 'Offline', live ? 'Realtime connected · tap to refresh' : 'Saved data · tap to refresh', 'radar', live ? '#059669' : '#E9B872', null, A('refresh-data')) +
       '</div>' +
 
       /* escalated to the LGU: a home card like the others, one tile per
@@ -257,7 +297,7 @@ const UG_BRGY = (() => {
 
       '<div class="bg-mid">' +
         card('bg-mapcard',
-          cardHead(I('pin', 16) + '<span>Live Operations Map</span>', 'Active incident perimeters and deployed units' + (V.lgu ? '' : ' in ' + where),
+          cardHead(I('pin', 16) + '<span>Live Operations Map</span>', 'Active incidents, SOS response zones and deployed units' + (V.lgu ? '' : ' in ' + where),
             '<div class="bg-ch-r"><button class="bg-rt' + (live ? ' is-on' : '') + '"' + A('refresh-data') + ' title="' + (live ? 'Live updates are on. Tap to reload now.' : 'Showing saved data. Tap to reload from the server.') + '"><i></i>' + (live ? 'Realtime' : 'Reload') + '</button>' +
               '<button class="bg-btn bg-btn--sm' + (st.mapPanelOpen ? ' is-on' : '') + '" data-act="map-layers-panel" aria-expanded="' + !!st.mapPanelOpen + '">' + I('layers', 14) + 'Layers</button></div>') +
           '<div class="ug-map" data-map="live" data-toggles="chip">' + U.mapSVG({ animated: true }) + '</div>') +
@@ -279,10 +319,11 @@ const UG_BRGY = (() => {
 
       '<div class="bg-three">' +
         card('', cardHead('Incidents by Hazard Type', where + ' distribution', tag(reports.length + ' ON RECORD')) +
+          /* each hazard opens the incident queue filtered to it */
           '<div class="bg-dist">' + (dist.length ? dist.map((d, k) =>
-            '<div><div class="bg-dist-l"><span>' + esc(d.t) + '</span><b>' + d.n + '</b></div>' + bar(Math.max(8, Math.round(d.n / maxN * 100)), k === 0 ? 'var(--bg-navy)' : k === 1 ? 'var(--bg-mid)' : 'var(--bg-soft)') + '</div>').join('')
+            '<button class="bg-dist-go"' + A('inc-hazard-open', attr({ v: d.t })) + ' title="Show ' + esc(d.t) + ' incidents"><div class="bg-dist-l"><span>' + esc(d.t) + '</span><b>' + d.n + '</b></div>' + bar(Math.max(8, Math.round(d.n / maxN * 100)), k === 0 ? 'var(--bg-navy)' : k === 1 ? 'var(--bg-mid)' : 'var(--bg-soft)') + '</button>').join('')
             : emptyBox('layers', 'No reports in the last 30 days', 'The breakdown by hazard fills in as reports come in.')) + '</div>' +
-          '<p class="bg-foot">Automated aggregation across ' + esc(where) + ' hazard channels.</p>') +
+          '<button class="bg-link"' + A('nav', attr({ route: 'analytics' })) + '><span>View analytics</span>' + I('chevron', 14) + '</button>') +
         card('', cardHead('Active Advisories', 'Public warnings affecting ' + (V.lgu ? 'Lingayen' : brgy || 'the barangay'), tag(advisories.length + ' active')) +
           '<div class="bg-adv">' + (advisories.length ? advisories.slice(0, 3).map((a) =>
             '<div role="button" tabindex="0"' + A('open-advisory', attr({ id: a.id })) + '><div class="bg-adv-t"><h4>' + esc(a.title) + '</h4>' +
@@ -291,10 +332,11 @@ const UG_BRGY = (() => {
             : emptyBox('megaphone', 'No active advisories', 'Published warnings for the area show here.')) + '</div>' +
           '<button class="bg-link"' + A('nav', attr({ route: 'advisories' })) + '><span>View all advisories</span>' + I('chevron', 14) + '</button>') +
         card('', cardHead(V.lgu ? 'Readiness' : 'Barangay Readiness', V.lgu ? 'LDRRMO operational status' : 'BDRRMC operational status', tag('Operational')) +
+          /* each line opens where it comes from */
           '<div class="bg-dist">' +
-            '<div><div class="bg-dist-l"><span class="bg-soft">' + (V.lgu ? 'Shelters open' : 'Barangay shelters open') + '</span><b>' + openShelters + ' of ' + shelters.length + ' open · ' + fullPct + '% full</b></div>' + bar(Math.round(openShelters / Math.max(1, shelters.length) * 100), 'var(--bg-navy)') + '</div>' +
-            '<div><div class="bg-dist-l"><span class="bg-soft">' + (V.lgu ? 'Units assigned' : 'Barangay units assigned') + '</span><b>' + units + ' active ' + (units === 1 ? 'crew' : 'crews') + '</b></div>' + bar(Math.min(100, Math.max(units ? 20 : 0, units * 40)), 'var(--bg-mid)') + '</div>' +
-            '<div><div class="bg-dist-l"><span class="bg-soft">Corroboration rate</span><b>' + corrRate + '% verified</b></div>' + bar(corrRate, 'var(--bg-soft)') + '</div>' +
+            '<button class="bg-dist-go"' + A('nav', attr({ route: 'centers' })) + '><div class="bg-dist-l"><span class="bg-soft">' + (V.lgu ? 'Shelters open' : 'Barangay shelters open') + '</span><b>' + openShelters + ' of ' + shelters.length + ' open · ' + fullPct + '% full</b></div>' + bar(Math.round(openShelters / Math.max(1, shelters.length) * 100), 'var(--bg-navy)') + '</button>' +
+            '<button class="bg-dist-go"' + A('nav', attr({ route: V.lgu ? 'dispatch-units' : 'response-team' })) + '><div class="bg-dist-l"><span class="bg-soft">' + (V.lgu ? 'Units assigned' : 'Barangay units assigned') + '</span><b>' + units + ' active ' + (units === 1 ? 'crew' : 'crews') + '</b></div>' + bar(Math.min(100, Math.max(units ? 20 : 0, units * 40)), 'var(--bg-mid)') + '</button>' +
+            '<button class="bg-dist-go"' + A('nav', attr({ route: 'incidents' })) + '><div class="bg-dist-l"><span class="bg-soft">Corroboration rate</span><b>' + corrRate + '% verified</b></div>' + bar(corrRate, 'var(--bg-soft)') + '</button>' +
           '</div>') +
       '</div>' +
 
@@ -328,7 +370,7 @@ const UG_BRGY = (() => {
         ['reporting', 'Reports & Documents', 'doc']]],
       ['Resources', [['map', 'Hazard Map', 'map'], ['guides', 'Preparedness Guides', 'guide'], ['faqs', 'FAQs', 'faq']]],
       ['Administration', [['others-review', 'Others Review', 'help', 'lgu']]],
-      ['This device', [['notifications', 'Notifications', 'bell'], ['offline', 'Offline Sync', 'download'], ['settings', 'Settings', 'settings']]]
+      ['This device', [['offline', 'Offline Sync', 'download'], ['settings', 'Settings', 'settings']]]
     ]).map((g) => [g[0], g[1].filter(keep)]).filter((g) => g[1].length);
   }
   function phoneNav(st, V) {
@@ -400,7 +442,8 @@ const UG_BRGY = (() => {
     const body = st.route === 'dashboard' || st.route === 'home' ? home(st) : UG_SCREENS.desktopBody(st);
     return '<div class="ug ug-frame ug-d ug-bg' + (V.lgu ? ' ug-cmd' : '') + (st.fixed ? ' ug-fixed' : '') + '"' +
       (st.fixed ? ' style="width:' + st.w + 'px;height:' + st.h + 'px"' : '') + '>' +
-      '<div class="bg-shell">' +
+      '<div class="bg-shell">' + rail(st, V) +
+        '<div class="bg-main">' +
         topbar(st) +
         (s.role === 'barangay_official' && !s.barangay_id
           ? U.note('nobrgy', s.id || 'x', 'alert', 'No barangay is assigned to your account yet', 'You cannot see any reports until one is set. Contact your LGU administrator.', { session: true }) : '') +
@@ -412,6 +455,7 @@ const UG_BRGY = (() => {
               : '<b>UniGuard BDRRMC • Brgy. ' + esc((s.barangay || '').toUpperCase()) + '</b><span>•</span>' +
                 '<span class="bg-soft">Barangay Incident Command Post • Municipality of Lingayen</span></div>') +
             '<div class="bg-soft"><i class="bg-ok"></i>PWA Offline-Ready<span>•</span>Municipality of Lingayen</div></footer>' +
+        '</div>' +
         '</div>' +
         phoneNav(st, V) +
       '</div>' +

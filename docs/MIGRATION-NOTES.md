@@ -248,3 +248,83 @@ the two-argument verification RPC introduced in 051. For a database previously
 managed with a CLI ledger, check the actual schema before relying on the stored
 045 version. The checker reports the Super Admin activity log view as evidence.
 Missing earlier features need to be reconciled before continuing.
+
+## 090 · Resident acknowledgement notices; finished SOS stop asking for receipts
+
+Apply after 089 (safe to re-run).
+
+- **Residents hear every step:** a trigger on `report_dispatches` tells the
+  reporter when a unit **acknowledges** their report or SOS and when it is
+  **on the way** (GPS tracker, dispatch portal or staff). The other steps
+  already notified them, so nothing is sent twice.
+- **Finished SOS stop nagging:** `list_pending_sos_receipts()` no longer
+  returns an SOS that is resolved or expired, and those rows stop requiring
+  receipts. An SOS nobody has acknowledged still stays pending until someone
+  does (069's rule is unchanged).
+
+Verify this migration with its milestone in `docs/CHECK-SUPABASE-MIGRATIONS.sql`.
+
+## 091 · Responding team trails
+
+Apply after 090 (safe to re-run).
+
+`update_dispatch_location()` keeps only a team's latest position. A trigger on
+`report_dispatches` now also stores every new shared position in
+`dispatch_track_points`, in order, so the tracking maps can draw the road a team
+drove behind its car, and the trail stays on record after the response.
+Rows are written only by the trigger. Anyone who can read the dispatch (duty
+staff, the unit, and the resident who sent the report or SOS) can read its
+trail. The table is added to the Realtime publication.
+
+Without 091 the maps still show each team's car at its latest position, with
+no trail.
+
+Verify this migration with its milestone in `docs/CHECK-SUPABASE-MIGRATIONS.sql`.
+
+## 092 · SOS without live location: landmark, registered home, later updates
+
+Apply after 091 (safe to re-run).
+
+An SOS always sends at once. Responders go to the best place known, in this
+order: live GPS, a landmark added later, the sender's registered home (pin,
+then address), the registered barangay. `sos_log.location_source` records
+which one is in use (`gps`, `landmark`, `home`, `barangay`); `landmark` holds
+the words.
+
+- **Home address:** `profiles.home_address`, `home_landmark` and an optional
+  pin (`home_lat`, `home_lng`). Saved from sign-up (`handle_new_user` reads the
+  metadata) and from Settings (`set_my_home`).
+- **submit_sos:** with no GPS it uses the home pin for the map and puts the
+  home address in the report's description, so every team's instructions
+  carry it, and in `location_note`. With no home either, it behaves as before
+  (registered barangay, no pin). The Barangay Response Team goes with every
+  SOS type, as before.
+- **update_sos_location:** the sender shares GPS later or adds a landmark;
+  duty officers may edit the landmark only. The linked report's pin and note
+  follow (a new `sos_location` case in `guard_report_edit`), and the
+  officials, the units on the report and the sender are notified.
+
+Verify this migration with its milestone in `docs/CHECK-SUPABASE-MIGRATIONS.sql`.
+
+## 093 · The Super Admin follows SOS; duty officers answer them
+
+Apply after 092 (safe to re-run).
+
+Acknowledging and resolving an SOS is the duty officers' work (the barangay
+officials of the SOS's barangay and the LDRRMO staff). The Super Admin still
+sees every SOS (log, maps, notifications) but:
+
+- `list_pending_sos_receipts()` never lists an SOS for the Super Admin, so
+  nothing waits for their acknowledgment and the repeating alarm does not ring.
+- `update_sos_status()` refuses the Super Admin ("Duty officers acknowledge and
+  resolve SOS…"). It is otherwise 069's function, unchanged.
+
+Receipts a Super Admin gave before 093 stay on record.
+
+Verify this migration with its milestone in `docs/CHECK-SUPABASE-MIGRATIONS.sql`.
+
+
+## 094 · LGU hotline management
+
+Apply after 093. LGU staff can edit the official hotline directory directly.
+Barangay officials still submit changes for Super Admin review.

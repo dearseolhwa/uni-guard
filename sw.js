@@ -6,7 +6,7 @@
  */
 importScripts('./js/device-store.js');
 
-const VERSION = 'uniguard-v579';
+const VERSION = 'uniguard-v638';
 const SHELL = 'uniguard-shell-' + VERSION;
 const TILES = 'uniguard-tiles-' + VERSION;
 const IMAGES = 'uniguard-images-' + VERSION;
@@ -49,12 +49,14 @@ const PRECACHE = [
   './js/exports.js',
   './js/reporting.js',
   './js/screens.js',
+  './js/rail.js',
   './js/screens.web.js',
   './js/screens.auth.js',
   './js/screens.admin.js',
   './js/screens.superadmin.js',
   './js/repo.js',
   './js/auth.js',
+  './js/route.js',
   './js/map.js',
   './js/features.js',
   './js/pwa.js',
@@ -72,7 +74,9 @@ const PRECACHE = [
   './css/staff-pages.css',
   './css/soft-accents.css',
   './css/type.css',
-  './img/baha.jpg',
+  './css/rail.css',
+  './css/notif-panel.css',
+  './img/rescue.jpg',
   './img/ldrrmo-lingayen.png',
   './js/geo.js',
   './js/theme.js',

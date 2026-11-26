@@ -33,16 +33,18 @@ const UG_WEB = (() => {
   /* CITIZEN DESKTOP (WEB) SHELL                                         */
   /* ------------------------------------------------------------------ */
   /* the resident shell, after the React build (uniguard/src/components:
-     DashboardSidebar, DashboardHeader). Sidebar sections; the rest of the
-     pages sit behind the grid menu in the header. css/resident.css */
+     DashboardSidebar, DashboardHeader). Sidebar sections, then the
+     secondary pages and the account with Sign out; the header keeps only SOS
+     and the bell. css/resident.css */
+  /* what a resident needs first in an emergency: where the danger is, what
+     officials say, where to go, who to call, then relief */
   const RNAV = [
     ['home', 'Home', 'home'],
-    ['relief', 'Relief', 'relief'],
-    ['advisories', 'Advisories', 'megaphone'],
     ['map', 'Hazard Map', 'map'],
+    ['advisories', 'Advisories', 'megaphone'],
     ['centers', 'Shelters', 'shelter'],
     ['hotlines', 'Hotlines', 'phone'],
-    ['notifications', 'Notifications', 'bell'],
+    ['relief', 'Relief', 'relief'],
   ];
   const RMENU = [
     ['reports', 'My Reports', 'doc'],
@@ -58,14 +60,15 @@ const UG_WEB = (() => {
     'report-done': 'Report a Hazard', guides: 'Preparedness Guides', faqs: 'FAQs', offline: 'Offline Readiness',
     settings: 'Settings', sos: 'Emergency SOS', roadwork: 'Road Work', more: 'More'
   };
-  const FOLD_KEY = 'uniguard_resident_sidebar_minimized';
-  function folded() { try { return localStorage.getItem(FOLD_KEY) === 'true'; } catch (e) { return false; } }
-
   function rwActive(route) {
     return route === 'advisory-detail' ? 'advisories'
       : route === 'relief-verify' ? 'relief'
+      : route === 'report-done' ? 'report'
       : route === 'report-detail' ? 'reports' : route;
   }
+
+  const FOLD_KEY = 'uniguard_resident_sidebar_minimized';
+  function folded() { try { return localStorage.getItem(FOLD_KEY) === 'true'; } catch (e) { return false; } }
 
   /* layered waves along the bottom of the sidebar */
   const WAVES = '<div class="rw-waves" aria-hidden="true"><svg viewBox="0 0 360 140" preserveAspectRatio="none">' +
@@ -77,6 +80,18 @@ const UG_WEB = (() => {
      'M0 76C65 60 135 88 210 66C265 50 310 62 360 56L360 140L0 140Z', 'M0 96C90 82 175 106 260 84C305 72 335 80 360 76L360 140L0 140Z',
      'M0 114C75 102 150 122 230 106C285 94 325 102 360 98L360 140L0 140Z'].map((d, n) =>
       '<path d="' + d + '" fill="url(#rwWave' + n + ')"/>').join('') + '</svg></div>';
+  /* the "Add your home address" reminder, once closed, stays closed for
+     this account on this device (js/app.js rw-home-dismiss) */
+  function homeAskHidden(st) {
+    try { return localStorage.getItem('uniguard_homeask_hidden_' + ((st.session && (st.session.id || st.session.email)) || '')) === '1'; } catch (e) { return false; }
+  }
+
+  function rwItem(n, active, unread, cls) {
+    return '<button class="rw-nav-i' + (cls || '') + (active === n[0] ? ' is-on' : '') + '"' + A('nav', attr({ route: n[0] })) + ' title="' + esc(n[1]) + '">' +
+      I(n[2], 16) + '<span class="rw-lab">' + esc(n[1]) + '</span>' +
+      (n[0] === 'notifications' && unread ? '<span class="rw-count">' + (unread > 9 ? '9+' : unread) + '</span>' : '') +
+    '</button>';
+  }
 
   function rwSide(st) {
     const s = st.session;
@@ -90,11 +105,17 @@ const UG_WEB = (() => {
         '<div class="rw-fold"><button class="rw-fold-btn"' + A('rw-fold') + ' aria-label="Minimize sidebar" title="Minimize sidebar">' +
           '<span style="display:flex;transform:rotate(180deg)">' + I('chevron', 14) + '</span></button></div>' +
       '</div>' +
-      '<nav class="rw-nav">' + RNAV.map((n) =>
-        '<button class="rw-nav-i' + (active === n[0] ? ' is-on' : '') + '"' + A('nav', attr({ route: n[0] })) + ' title="' + esc(n[1]) + '">' +
-          I(n[2], 16) + '<span class="rw-lab">' + esc(n[1]) + '</span>' +
-          (n[0] === 'notifications' && unread ? '<span class="rw-count">' + (unread > 9 ? '9+' : unread) + '</span>' : '') +
-        '</button>').join('') + '</nav>' +
+      '<nav class="rw-nav">' + RNAV.map((n) => rwItem(n, active, unread)).join('') +
+        RMENU.map((n) => rwItem(n, active, 0, ' rw-nav-i--sub')).join('') +
+      '</nav>' +
+      /* the account and Sign out, formerly in the header's grid menu */
+      '<div class="rw-acct">' +
+        '<button class="rw-acct-me"' + A('nav', attr({ route: 'settings' })) + ' title="Account settings">' +
+          '<span class="rw-acct-av">' + esc((s.name || 'U').trim().charAt(0).toUpperCase()) + '</span>' +
+          '<span class="rw-acct-t"><b>' + esc(s.name || 'Resident') + '</b>' +
+            '<small>' + (s.barangay ? 'Brgy. ' + esc(s.barangay) : 'Resident') + '</small></span></button>' +
+        '<button class="rw-acct-out"' + A('logout') + ' aria-label="Sign out" title="Sign out">' + I('logout', 16) + '<span class="rw-lab">Sign out</span></button>' +
+      '</div>' +
       WAVES +
     '</aside>';
   }
@@ -113,25 +134,11 @@ const UG_WEB = (() => {
       UG_RW.phoneTabs(st) +
       '<div class="rw-head-r">' +
         '<span class="rw-tip"' + tip('Emergency SOS') + '><button class="rw-sos"' + A('sos-trigger') + ' aria-label="Emergency SOS">' + I('alert', 14) + 'SOS</button></span>' +
-        '<span class="rw-tip"' + tip('Report Hazard') + '><button class="rw-ibtn' + (st.route === 'report' ? ' is-on' : '') + '"' + A('nav', attr({ route: 'report' })) + ' aria-label="Report Hazard">' + I('plus', 16) + '</button></span>' +
-        '<span class="rw-tip"' + tip('Notifications') + '><button class="rw-ibtn' + (active === 'notifications' ? ' is-on' : '') + '"' + A('nav', attr({ route: 'notifications' })) + ' aria-label="Notifications">' + I('bell', 16) +
-          (unread ? '<span class="rw-dot">' + (unread > 9 ? '9+' : unread) + '</span>' : '') + '</button></span>' +
-        /* .ug-wmore + [data-more-panel]: opened by toggle-more, closed by a tap outside (js/app.js) */
-        '<span class="rw-tip ug-wmore"' + tip('Menu') + '>' +
-          '<button class="rw-ibtn" aria-haspopup="true" aria-label="Quick Menu"' + A('toggle-more') + '>' + I('grid', 16) + '</button>' +
-          '<div class="rw-qmenu" data-more-panel hidden>' +
-            '<div class="rw-profile"><span class="rw-wm">' + I('shield', 96) + '</span>' +
-              '<span class="rw-av">' + esc((s.name || 'U').trim().charAt(0).toUpperCase()) + '</span>' +
-              '<span class="rw-pn">' + esc(s.name || '') + '</span>' +
-              '<span class="rw-ps">' + (s.barangay ? 'Barangay ' + esc(s.barangay) + ', ' : '') + 'Lingayen</span>' +
-              '<span class="rw-pr">CITIZEN • RESIDENT</span></div>' +
-            RMENU.map((n) =>
-              '<button class="rw-qi"' + A('nav', attr({ route: n[0] })) + '><span class="rw-qi-l"><span class="rw-qi-ico">' + I(n[2], 16) + '</span>' +
-                '<span>' + esc(n[1]) + '</span></span>' + I('chevron', 14) + '</button>').join('') +
-            '<button class="rw-qi rw-qi--out"' + A('logout') + '><span class="rw-qi-l"><span class="rw-qi-ico">' + I('logout', 16) + '</span>' +
-              '<span>Sign Out</span></span></button>' +
-          '</div>' +
-        '</span>' +
+        '<span class="rw-tip rw-tip--phone"' + tip('Report Hazard') + '><button class="rw-ibtn' + (st.route === 'report' ? ' is-on' : '') + '"' + A('nav', attr({ route: 'report' })) + ' aria-label="Report Hazard">' + I('plus', 16) + '</button></span>' +
+        /* the bell opens the notification panel (js/screens.js notifPanel) */
+        '<span class="rw-tip ug-nwrap"' + (st.notifPanel ? '' : tip('Notifications')) + '><button class="rw-ibtn' + (active === 'notifications' || st.notifPanel ? ' is-on' : '') + '"' + A('notif-panel') +
+          ' aria-label="Notifications' + (unread ? ', ' + unread + ' unread' : '') + '" aria-haspopup="dialog" aria-expanded="' + !!st.notifPanel + '">' + I('bell', 16) +
+          (unread ? '<span class="rw-dot">' + (unread > 9 ? '9+' : unread) + '</span>' : '') + '</button>' + UG_SCREENS.notifPanel(st) + '</span>' +
       '</div>' +
     '</header>';
   }
@@ -167,6 +174,8 @@ const UG_WEB = (() => {
 
   /* advisory severity as the resident portal words it */
   const RSEV = { emergency: 'critical', warning: 'high', advisory: 'moderate', prepared: 'preparedness' };
+  /* home advisory rows: the level in words */
+  const HSEV = { emergency: 'Emergency', warning: 'Warning', advisory: 'Advisory', prepared: 'Preparedness' };
   const RSEV_LABEL = { critical: 'CRITICAL', high: 'HIGH', moderate: 'MODERATE', preparedness: 'PREPAREDNESS' };
 
   /* the resident home, after uniguard/src/components/ResidentHomeDraftView.tsx:
@@ -209,6 +218,14 @@ const UG_WEB = (() => {
     return '<div class="ug-col rw-home" style="gap:32px">' +
       '<div class="rw-intro"><p>Live situation for <b>Barangay ' + esc(myBrgy) + ', ' + esc(UG_GEO.PLACE.label) + '</b>.</p>' +
         '<button class="rw-cta"' + go('report') + '><span>+</span>Report a Hazard</button></div>' +
+      /* no home address yet: the SOS fallback needs it (migration 092) */
+      /* the resident can close it; it stays closed on this device, and
+         Settings › Home address is always there to add one later */
+      (st.session && !st.session.home_address && !homeAskHidden(st)
+        ? '<div class="rw-homeask-wrap"><button class="rw-homeask"' + A('rw-home-setup') + '>' + I('home', 18) + '<span><b>Add your home address</b>' +
+            '<small>If you send an SOS with location off, responders go there.</small></span>' + I('chevron', 16) + '</button>' +
+            '<button class="rw-homeask-x"' + A('rw-home-dismiss') + ' aria-label="Hide this reminder" title="Hide this reminder">' + I('x', 16) + '</button></div>'
+        : '') +
 
       '<div class="rw-stats">' +
         stat('In Your Barangay', inMyBrgy, 'Active ground hazard reports', 'alert', 'map') +
@@ -250,19 +267,41 @@ const UG_WEB = (() => {
 
       card('Advisories and Alerts',
         '<button class="rw-btn rw-btn--dark"' + go('advisories') + '>View All</button>',
-        '<div class="rw-rows">' + advisories.slice(0, 3).map((a) =>
+        /* phones keep the original rows (.rh-m); wider screens get the
+           minimal list below (.rh-d) */
+        '<div class="rw-rows rh-m">' + advisories.slice(0, 3).map((a) =>
           '<button class="rw-row"' + A('open-advisory', attr({ id: a.id })) + '><div class="rw-main">' +
               '<div class="rw-t"><span class="rw-dotc rw-dot--' + sev(a) + '"></span><h4>' + esc(a.title) + '</h4></div>' +
               '<div class="rw-meta rw-in"><span>' + I('pin', 14) + esc(a.area) + ' ' + (a.severity === 'prepared' ? 'Preparedness' : 'Emergency') + ' • ' + esc(a.time) + '</span></div></div>' +
-            '</button>').join('') + '</div>') +
+            '</button>').join('') + '</div>' +
+        '<div class="rh-list rh-d">' + (advisories.length ? advisories.slice(0, 3).map((a) => {
+          /* the home's own language: a small crimson dot for the level, the
+             title, then quiet grey facts */
+          return '<button class="rh-row"' + A('open-advisory', attr({ id: a.id })) + '>' +
+              '<span class="rh-main"><span class="rh-t"><span class="rw-dotc rw-dot--' + sev(a) + '"></span><b>' + esc(a.title) + '</b></span>' +
+                '<span class="rh-meta"><span>' + HSEV[a.severity || 'advisory'] + '</span><span>' + I('pin', 13) + esc(a.area) + '</span><span>' + I('clock', 13) + esc(a.time) + '</span></span></span>' +
+              '<span class="rh-chev">' + I('chevron', 16) + '</span></button>';
+        }).join('') : '<p class="rw-empty rw-empty--row" style="margin:0;font-size:14px">No advisories right now.</p>') + '</div>') +
 
       card('Nearest Open Shelters', '<button class="rw-btn rw-btn--dark"' + go('centers') + '>All Shelters</button>',
-        '<div class="rw-rows">' + (openCenters.length ? openCenters.slice(0, 3).map((c) =>
+        (openCenters.length ? '<div class="rw-rows rh-m">' + openCenters.slice(0, 3).map((c) =>
           '<button class="rw-row"' + A('open-center-detail', attr({ id: c.uuid || c.id })) + '><div class="rw-main">' +
               '<div class="rw-t"><h4>' + esc(c.name) + '</h4></div>' +
               '<div class="rw-meta rw-in"><span>' + I('pin', 14) + 'Brgy. ' + esc(c.brgy) + '</span>' +
                 '<span class="rw-mono" style="color:#404040">' + I('users', 14) + c.occ + ' / ' + c.cap + ' evacuees</span></div></div>' +
-            '</button>').join('')
+            '</button>').join('') + '</div>' : '') +
+        /* each shelter: its name, barangay, and how full it is as a bar */
+        '<div class="rh-list' + (openCenters.length ? ' rh-d' : '') + '">' + (openCenters.length ? openCenters.slice(0, 3).map((c) => {
+          const cap = Number(c.cap) || 0, occ = Number(c.occ) || 0;
+          const pct = cap ? Math.min(100, Math.round(occ / cap * 100)) : 0;
+          const left = Math.max(0, cap - occ);
+          return '<button class="rh-row"' + A('open-center-detail', attr({ id: c.uuid || c.id })) + '>' +
+              '<span class="rh-main"><span class="rh-t"><b>' + esc(c.name) + '</b></span>' +
+                '<span class="rh-meta"><span>' + I('pin', 13) + 'Brgy. ' + esc(c.brgy) + '</span><span>' + I('users', 13) + occ + ' / ' + cap + ' evacuees</span></span>' +
+                '<span class="rh-cap"><i style="width:' + pct + '%"></i></span></span>' +
+              '<span class="rh-side"><b>' + left.toLocaleString() + '</b><small>space' + (left === 1 ? '' : 's') + ' left</small></span>' +
+              '<span class="rh-chev">' + I('chevron', 16) + '</span></button>';
+        }).join('')
           : '<p class="rw-empty rw-empty--row" style="margin:0;font-size:14px">No shelter is open right now.</p>') + '</div>') +
 
       card('Emergency Hotlines', '<button class="rw-btn rw-btn--dark"' + go('hotlines') + '>View All</button>',
@@ -549,17 +588,15 @@ const UG_WEB = (() => {
   /* Notifications, after uniguard/src/components/ResidentNotificationsView.tsx */
   const NLEVEL = { emergency: ['Urgent', '#B91C1C'], warning: ['Warning', '#C2410C'], advisory: ['Advisory', '#A16207'] };
   function cwNotifications(st) {
-    const list = U.DATA.notifications || [];
-    const unread = list.filter((n) => n.unread).length;
+    const all = UG_SCREENS.notifRows();
+    const unread = all.filter((n) => n.unread).length;
+    /* the same filters as the bell's panel (js/screens.js notifFilter) */
+    const F = UG_SCREENS.notifFilter(all, st.notifFilter || 'all');
+    const list = F.shown;
     const today = new Date().toDateString();
-    const sentToday = list.filter((n) => n.created_at && new Date(n.created_at).toDateString() === today).length;
     const lv = (n) => NLEVEL[n.tone] || ['Notice', '#737373'];
     const openAttr = (n) => A('open-notification', attr({ id: n.id || '', advisory: n.advisory_id || '', report: n.report_id || '',
-      roadWork: n.road_work_id || '', sos: n.sos_id || '', relief: n.relief_id || '' }));
-    const fig = (label, value, note, icon, dot) =>
-      '<div class="rw-stat" style="cursor:default"><div class="rw-stat-top"><div style="min-width:0"><div class="rw-stat-l">' + esc(label) + '</div>' +
-        '<div class="rw-stat-v">' + value + '</div></div><span class="rw-stat-ico">' + I(icon, 24) + '</span></div>' +
-        '<div class="rw-stat-f"><span class="rw-n' + (dot ? ' rw-n--ok' : '') + '">' + esc(note) + '</span></div></div>';
+      'road-work': n.road_work_id || '', sos: n.sos_id || '', relief: n.relief_id || '' }));
     const cache = U.DATA.offlineCache || {};
     /* when it was sent: "Sent 9:42 AM" today, "Sent Nov 12, 9:42 AM" before */
     const sentAt = (n) => {
@@ -573,14 +610,11 @@ const UG_WEB = (() => {
       const clock = t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       return 'Sent ' + (t.toDateString() === today ? clock : t.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + clock);
     };
-    return '<div class="ug-col" style="gap:28px">' +
-
-      '<div class="rw-stats rw-stats--2">' +
-        fig('Today', sentToday, 'Alerts sent to you today', 'bell') +
-        fig('Unread', unread, unread ? 'Waiting for you to read' : 'You\'re all caught up', 'alert', !unread) +
-      '</div>' +
-      '<section class="rw-card"><div class="rw-card-h rw-nhead"><div><h3>All notifications</h3><span class="rw-hint">' + list.length + ' total' + (unread ? ' · ' + unread + ' unread' : '') + '</span></div>' +
+    return '<div class="ug-col" style="gap:20px">' +
+      '<section class="rw-card"><div class="rw-card-h rw-nhead"><div><h3>Notifications</h3><span class="rw-hint">' + (unread ? unread + ' unread' : 'All caught up') + '</span></div>' +
         (unread ? '<button class="rw-markall"' + A('read-all') + '>' + I('check', 14) + 'Mark all as read</button>' : '') + '</div>' +
+        /* the same "Show All · 70" dropdown as the bell's panel */
+        '<div class="rw-nfilter">' + UG_SCREENS.notifFilterMenu(F) + '</div>' +
         '<ul class="rw-nlist">' + (list.length ? list.map((n) =>
           '<li class="' + (n.unread ? 'is-unread' : '') + '"><button' + openAttr(n) + '>' +
             '<i class="rw-ndot"></i>' +
@@ -589,7 +623,7 @@ const UG_WEB = (() => {
               (n.body ? '<span class="rw-nbody">' + esc(n.body) + '</span>' : '') +
               '<span class="rw-nmeta">' + esc(n.time || '') + (sentAt(n) ? '<span class="rw-nsent"> · ' + esc(sentAt(n)) + '</span>' : '') + '</span></span>' +
             I('chevron', 16) + '</button></li>').join('')
-          : '<li class="rw-blank" style="box-shadow:none;border:0;border-radius:0">' + I('bell', 40) + '<h3>No notifications yet</h3><p>Alerts sent to you will show here.</p></li>') + '</ul>' +
+          : '<li class="rw-blank" style="box-shadow:none;border:0;border-radius:0">' + I('bell', 40) + '<h3>' + (all.length ? 'Nothing here' : 'No notifications yet') + '</h3></li>') + '</ul>' +
       '</section>' +
       '<p class="rw-quiet">' + I('wave', 14) + (synced() ? 'Saved for offline reading. Last updated ' + esc(cache.synced) + '.' : 'Not saved for offline reading yet.') + '</p>' +
     '</div>';

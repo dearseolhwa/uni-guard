@@ -326,89 +326,73 @@ const UG_RW = (() => {
     });
   }
 
+  /* one relief schedule card, the same on phones and desktop (css: .rlf-*):
+     a date tile with the status, what it is, a short When / Where / Contact
+     list, who can claim, what to bring, and Navigate / Call at the bottom */
   function hubCard(r) {
     const state = schedState(r.distribution_at);
     const elig = r.eligibility || [], docs = r.required_docs || [];
     const hasPos = UG_GEO.classify(r.lat, r.lng) === 'ok';
     const at = r.distribution_at ? new Date(r.distribution_at) : null;
-    const ok = at && !isNaN(at);
+    const ok = !!(at && !isNaN(at));
+    const now = state === 'Distributing Now';
     const where = [r.location_name, r.address].filter(Boolean).join(', ');
-    /* one schedule: a date tile, what and where, when and who to call, who can
-       claim and what to bring as short chips, then Navigate / Call */
-    return '<article class="rw-hub rw-hub2">' +
-      '<div class="rw-hub2-top">' +
-        '<div class="rw-hub2-date' + (state === 'Distributing Now' ? ' is-now' : '') + '"><small>' + (ok ? esc(at.toLocaleDateString([], { month: 'short' })) : 'TBA') + '</small><b>' + (ok ? at.getDate() : '–') + '</b>' +
-          (ok ? '<em>' + esc(at.toLocaleDateString([], { weekday: 'short' })) + '</em>' : '') + '</div>' +
-        '<div class="rw-hub2-t"><div class="rw-hub2-tags"><span class="rw-hub-b">' + (r.barangay ? 'Brgy. ' + esc(r.barangay) : 'Municipality-wide') + '</span>' +
-            '<span class="rw-hub2-s' + (state === 'Distributing Now' ? ' is-now' : '') + '"><i></i>' + esc(state) + '</span></div>' +
+    const contact = [r.contact_person, r.contact_phone].filter(Boolean).join(' · ');
+    const status = now ? ['is-now', 'Happening today'] : !ok ? ['is-tba', 'Date to follow'] : state === 'Completed' ? ['is-done', 'Completed'] : ['is-next', 'Scheduled'];
+    const row = (icon, label, value, muted) =>
+      '<div><dt>' + I(icon, 14) + label + '</dt><dd' + (muted ? ' class="is-muted"' : '') + '>' + esc(value) + '</dd></div>';
+    return '<article class="rlf-card ' + status[0] + '">' +
+      '<header class="rlf-h">' +
+        '<div class="rlf-date" aria-hidden="true">' + (ok
+          ? '<small>' + esc(at.toLocaleDateString([], { month: 'short' })) + '</small><b>' + at.getDate() + '</b><em>' + esc(at.toLocaleDateString([], { weekday: 'short' })) + '</em>'
+          : '<small>Date</small><b class="rlf-tba">TBA</b>') + '</div>' +
+        '<div class="rlf-ht">' +
+          '<div class="rlf-meta"><span class="rlf-st"><i></i>' + status[1] + '</span><span class="rlf-brgy">' + (r.barangay ? 'Brgy. ' + esc(r.barangay) : 'Municipality-wide') + '</span></div>' +
           '<h4>' + esc(r.title || 'Relief distribution') + '</h4>' +
-          (where ? '<p class="rw-hub2-w">' + I('pin', 14) + '<span>' + esc(where) + '</span></p>' : '') + '</div>' +
-      '</div>' +
-      '<div class="rw-hub2-facts">' +
-        '<div><span>' + I('clock', 14) + 'When</span><b>' + esc(UG_RELIEF.fmtDate(r.distribution_at) || 'To be announced') + '</b></div>' +
-        (r.contact_person || r.contact_phone ? '<div><span>' + I('phone', 14) + 'Contact</span><b>' + esc([r.contact_person, r.contact_phone].filter(Boolean).join(' · ')) + '</b></div>' : '') +
-      '</div>' +
-      /* phone: when/contact as two icon lines */
-      '<div class="rw-hub2-m">' +
-        '<p>' + I('clock', 15) + '<span>' + esc(UG_RELIEF.fmtDate(r.distribution_at) || 'To be announced') + '</span></p>' +
-        (r.contact_person || r.contact_phone ? '<p>' + I('phone', 15) + '<span>' + esc([r.contact_person, r.contact_phone].filter(Boolean).join(' · ')) + '</span></p>' : '') +
-      '</div>' +
-      (elig.length ? '<div class="rw-hub2-requirements"><p class="rw-kicker">Who can claim</p><div class="rw-chips">' + elig.map((e) => '<span>' + I('check', 12) + esc(e) + '</span>').join('') + '</div></div>' : '') +
-      (docs.length ? '<div class="rw-hub2-requirements"><p class="rw-kicker">Bring these</p>' + reliefDocuments(docs, 'schedule-' + r.id) + '</div>' : '') +
-      (r.note ? '<p class="rw-hub2-note">' + I('info', 14) + '<span>' + esc(r.note) + '</span></p>' : '') +
-      '<div class="rw-hub-acts">' +
-        (hasPos ? '<a class="rw-sbtn rw-sbtn--red" style="flex:1" target="_blank" rel="noopener noreferrer" href="' + UG_GEO.wazeUrl(r.lat, r.lng) + '">' + I('route', 14) + 'Navigate with Waze</a>'
-          : '<span class="rw-help" style="flex:1">No map location on file for this distribution.</span>') +
-        (r.contact_phone ? '<a class="rw-callbtn" href="' + telOf(r.contact_phone) + '">' + I('phone', 14) + '<span>Call</span></a>' : '') +
-      '</div>' +
+        '</div>' +
+      '</header>' +
+      '<dl class="rlf-info">' +
+        row('clock', 'When', UG_RELIEF.fmtDate(r.distribution_at) || 'To be announced', !ok) +
+        row('pin', 'Where', where || 'Venue to be announced', !where) +
+        (contact ? row('phone', 'Contact', contact) : '') +
+      '</dl>' +
+      (elig.length ? '<div class="rlf-sec"><p class="rlf-k">Who can claim</p><ul class="rlf-chips">' + elig.map((e) => '<li>' + I('check', 12) + esc(e) + '</li>').join('') + '</ul></div>' : '') +
+      (docs.length ? '<div class="rlf-sec"><p class="rlf-k">Bring these <span>' + docs.length + '</span></p>' + reliefDocuments(docs, 'schedule-' + r.id) + '</div>' : '') +
+      (r.note ? '<p class="rlf-note">' + I('info', 14) + '<span>' + esc(r.note) + '</span></p>' : '') +
+      ((hasPos || r.contact_phone) ? '<footer class="rlf-acts">' +
+        (hasPos ? '<a class="rlf-btn rlf-btn--main" target="_blank" rel="noopener noreferrer" href="' + UG_GEO.wazeUrl(r.lat, r.lng) + '">' + I('route', 16) + 'Navigate with Waze</a>' : '') +
+        (r.contact_phone ? '<a class="rlf-btn' + (hasPos ? ' rlf-btn--ico' : '') + '" href="' + telOf(r.contact_phone) + '" aria-label="Call ' + esc(r.contact_person || r.contact_phone) + '">' + I('phone', 16) + (hasPos ? '' : '<span>Call ' + esc(r.contact_phone) + '</span>') + '</a>' : '') +
+      '</footer>' : '') +
     '</article>';
   }
+  /* today's and upcoming schedules for the resident's barangay, soonest
+     first; a distribution from an earlier day is over and drops off */
   function hubsFor(st) {
     const mine = String((st.session && st.session.barangay) || '').toLowerCase();
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const at = (r) => { const t = Date.parse(r.distribution_at || ''); return isNaN(t) ? Infinity : t; };
     return (U.DATA.relief || []).filter((r) => r.active !== false)
-      .filter((r) => !r.barangay || !mine || String(r.barangay).toLowerCase() === mine);
+      .filter((r) => !r.barangay || !mine || String(r.barangay).toLowerCase() === mine)
+      .filter((r) => at(r) >= today.getTime())
+      .sort((a, b) => at(a) - at(b));
   }
   function relief(st) {
     const hubs = hubsFor(st);
-    const min = !!st.rwReliefMin;
-    const tab = st.rwCriteria || 'all';
-    const uniq = (a) => Array.from(new Set(a));
-    const elig = uniq(hubs.reduce((a, h) => a.concat(h.eligibility || []), []));
-    const docs = uniq(hubs.reduce((a, h) => a.concat(h.required_docs || []), []));
-    const seg = (v, label) => '<button class="' + (tab === v ? 'is-on' : '') + '"' + A('rw-set', attr({ k: 'rwCriteria', v: v })) + '>' + label + '</button>';
-    return '<div class="ug-col rw-relief" style="gap:32px">' +
+    const where = st.session && st.session.barangay ? 'Brgy. ' + esc(st.session.barangay) : 'your barangay';
+    const count = hubs.length ? hubs.length + ' upcoming for ' + where : 'Nothing scheduled yet for ' + where;
+    /* the same structure on every screen size: a heading row, the schedules
+       (two columns on wide screens), then help for claiming on someone's behalf */
+    return '<div class="ug-col rlf" style="gap:20px">' +
       UG_RELIEF.savedScheduleNote() +
-      '<section class="rw-card rw-relief-main">' +
-        '<div class="rw-card-h"><div class="rw-iconhead"><span class="rw-ico">' + I('relief', 20) + '</span><div><h3>Relief Distribution Schedules</h3>' +
-            '<p class="rw-hint" style="margin:2px 0 0">' + hubs.length + ' active for your barangay · where and when to claim relief</p></div></div>' +
-          '<div class="rw-acts" style="gap:12px">' +
-            '<button class="rw-btn rw-btn--line" style="padding:8px 16px"' + A('rw-relief-all') + '>' + I('layers', 14) + 'View all schedules</button>' +
-          '</div></div>' +
-        '<div class="rw-relief-mh"><div><h3>Relief schedules</h3><p>' + hubs.length + ' active for ' + (st.session && st.session.barangay ? 'Brgy. ' + esc(st.session.barangay) : 'your barangay') + '</p></div>' +
-          '<button class="rw-relief-all"' + A('rw-relief-all') + '>View all</button></div>' +
-        (min
-          ? '<div class="rw-minbar"><span>Relief schedules minimized (' + hubs.length + ' distribution ' + (hubs.length === 1 ? 'hub' : 'hubs') + ' active for your barangay)</span>' +
-              '<button class="rw-linkbtn"' + A('rw-set', attr({ k: 'rwReliefMin', v: '' })) + '>Expand to View Cards</button></div>'
-          : '<div class="rw-card-b">' + (hubs.length
-              ? '<div class="rw-grid ' + (hubs.length > 1 ? 'rw-grid--2' : '') + '">' + hubs.map(hubCard).join('') + '</div>'
-              : '<div class="rw-zero"><span class="rw-zero-ico">' + I('info', 28) + '</span><h3>No relief distribution scheduled for your barangay yet</h3>' +
-                  '<p>New schedules appear here and in your notifications. Your barangay desk can tell you about pending distributions.</p></div>') + '</div>') +
-      '</section>' +
-
-      '<div class="ug-col rw-rules-wrap" style="gap:16px">' +
-        '<div class="rw-rules-h"><div class="rw-iconhead" style="gap:10px"><span class="rw-ico rw-ico--sm">' + I('users', 16) + '</span><h3 class="rw-caps">Claiming Rules &amp; Guidelines</h3></div>' +
-          '<div class="rw-seg2">' + seg('all', 'All Requirements') + seg('eligibility', 'Eligibility') + seg('documents', 'Documents') + '</div></div>' +
-        '<div class="rw-grid ' + (tab === 'all' ? 'rw-grid--2' : '') + '" style="gap:24px">' +
-          (tab !== 'documents' ? '<section class="rw-rule"><div class="rw-iconhead rw-rule-h"><span class="rw-ico">' + I('users', 20) + '</span><div><h4>Eligibility &amp; Allocation Criteria</h4><p>Lingayen MSWDO Calamity Guidelines</p></div></div>' +
-            '<ul class="rw-ticks rw-ticks--lg">' + (elig.length ? elig.map((e) => '<li>' + I('check', 16) + '<span>' + esc(e) + '</span></li>').join('')
-              : '<li class="rw-none">No eligibility criteria published for this barangay yet.</li>') + '</ul></section>' : '') +
-          (tab !== 'eligibility' ? '<section class="rw-rule"><div class="rw-iconhead rw-rule-h"><span class="rw-ico rw-ico--grey">' + I('doc', 20) + '</span><div><h4>Required Documents for Claiming</h4><p>Open a document to see an example.</p></div></div>' +
-            (docs.length ? reliefDocuments(docs, 'guide') : '<p class="rw-none">No required documents published for this barangay yet.</p>') + '</section>' : '') +
-        '</div>' +
-      '</div>' +
-
-      '<details class="rw-details" data-relief-disclosure="representative"><summary>' + I('info', 20) + '<span>Claiming for someone else?</span>' + I('chevdn', 16) + '</summary>' +
-        '<div><p>Ask the relief desk if representatives can claim for this schedule and how to register. Open the documents below to see what to prepare.</p>' +
+      '<div class="rlf-top"><span class="rlf-top-i">' + I('relief', 20) + '</span>' +
+        '<div><h3>Relief schedules</h3><p>' + count + '</p></div>' +
+        (hubs.length ? '<button class="rlf-all"' + A('rw-relief-all') + '>' + I('layers', 14) + 'View all</button>' : '') + '</div>' +
+      (hubs.length
+        ? '<div class="rlf-grid">' + hubs.map(hubCard).join('') + '</div>'
+        : '<div class="rlf-zero"><span>' + I('relief', 26) + '</span><h3>No relief distribution scheduled</h3><p>New schedules show here and in your notifications.</p></div>') +
+      '<details class="rlf-rep" data-relief-disclosure="representative"><summary><span class="rlf-rep-i">' + I('users', 18) + '</span>' +
+          '<span><b>Claiming for someone else?</b><small>What a representative needs to bring</small></span>' + I('chevdn', 16) + '</summary>' +
+        '<div><p>Bring a signed authorization letter and your valid ID. Ask the relief desk if representatives can claim.</p>' +
           reliefDocuments(['Signed authorization letter from the beneficiary', 'Your valid ID'], 'representative') + '</div></details>' +
     '</div>';
   }
@@ -416,9 +400,9 @@ const UG_RW = (() => {
     const hubs = hubsFor(st);
     UG_FEATURES.modal({
       title: 'Available Relief Distribution Schedules',
-      body: '<div class="ug-rw rw-modal-body"><p class="rw-hint" style="margin:0 0 14px">Every schedule for your barangay and the municipality</p>' +
+      body: '<div class="ug-rw rw-modal-body"><p class="rw-hint" style="margin:0 0 14px">Upcoming for your barangay and the municipality</p>' +
         UG_RELIEF.savedScheduleNote() +
-        (hubs.length ? '<div class="rw-grid rw-grid--2">' + hubs.map(hubCard).join('') + '</div>' : '<p class="rw-hint">No active distributions right now.</p>') +
+        (hubs.length ? '<div class="rlf-grid">' + hubs.map(hubCard).join('') + '</div>' : '<p class="rw-hint">No upcoming distributions.</p>') +
         '</div>',
       footer: '<button class="ug-btn" data-modal-close>Close</button>'
     });
@@ -644,7 +628,6 @@ const UG_RW = (() => {
     const legendRow = (icon, color, size, label, text) => '<li><span class="rw-lg-pin">' + MapView.pinHtml(icon, color, size) + '</span><span><b>' + esc(label) + '</b><small>' + esc(text) + '</small></span></li>';
     const lvl = MapView.PIN_LEVEL, shl = MapView.PIN_SHELTER, rd = MapView.PIN_ROAD;
     return '<div class="ug-col rw-mapp" style="gap:20px">' +
-      '<p class="rw-lead-p">See dangers, shelters, relief and road closures near you. Tap a marker to learn more, or use the list below the map.</p>' +
       /* phone: layers as a dropdown of checkboxes (stays open while toggling;
          the map updates in place) */
       (() => {
@@ -701,16 +684,53 @@ const UG_RW = (() => {
   }
 
   /* ============================================================== settings */
+  /* where responders go when an SOS is sent with location off (migration
+     092): the home address, a landmark and an optional pin you can drag */
+  function homeSettings(st) {
+    const s = st.session || {};
+    const addr = st.homeAddr != null ? st.homeAddr : (s.home_address || '');
+    const mark = st.homeMark != null ? st.homeMark : (s.home_landmark || '');
+    const pin = st.homePin !== undefined ? st.homePin : (s.home_lat != null && s.home_lng != null ? { lat: s.home_lat, lng: s.home_lng } : null);
+    const saved = !!s.home_address;
+    return '<section class="rw-panel rw-panel--flush">' + panelHead('Home address', 'If you send an SOS with location off, responders go here.',
+        '<span class="rw-st ' + (saved ? 'rw-st--ok' : 'rw-st--warn') + '"><i></i>' + (saved ? 'Saved' : 'Not set') + '</span>') +
+      '<div class="rw-pb rs-form">' +
+        '<div class="rs-fields">' +
+          '<div class="rw-field"><label class="rw-label" for="home-addr">Home address</label>' +
+            '<input id="home-addr" class="rw-in" data-field="rw.homeAddr" maxlength="200" autocomplete="street-address" value="' + esc(addr) + '" placeholder="House no., street, purok"></div>' +
+          '<div class="rw-field"><label class="rs-lab" for="home-mark"><span>Nearby landmark</span>' + optional + '</label>' +
+            '<input id="home-mark" class="rw-in" data-field="rw.homeMark" maxlength="200" value="' + esc(mark) + '" placeholder="For example: blue gate beside the chapel"></div>' +
+        '</div>' +
+        '<div class="rs-pin' + (pin ? ' has-pin' : '') + '">' +
+          '<div class="rs-pin-h"><span class="rs-pin-ico">' + I('pin', 18) + '</span>' +
+            '<div><span class="rs-lab"><b>Home pin on the map</b>' + optional + '</span>' +
+            '<p>' + (pin ? 'Drag the pin onto your house. <b data-home-coords>' + esc(UG_GEO.fmt(pin.lat, pin.lng)) + '</b>'
+              : 'No pin yet. With a pin, the response team sees your house on the map.') + '</p></div></div>' +
+          (pin ? '<div class="ug-map rw-homepin" data-map="home-pin" data-lat="' + pin.lat + '" data-lng="' + pin.lng + '">' + U.mapSVG({}) + '</div>' : '') +
+          '<div class="rw-row-acts">' +
+            '<button class="rw-pbtn rw-pbtn--line rw-pbtn--auto"' + A('home-locate') + (st.homeLocating ? ' disabled' : '') + '>' + I('target', 16) +
+              (st.homeLocating ? 'Finding your location…' : (pin ? 'Move it to my location' : 'I\'m at home: use my location')) + '</button>' +
+            (pin ? '<button class="rw-pbtn rw-pbtn--line rw-pbtn--auto"' + A('home-pin-clear') + '>' + I('x', 16) + 'Remove pin</button>' : '') +
+          '</div></div>' +
+      '</div>' +
+      '<div class="rs-foot"><p>' + I('info', 14) + '<span>Used only when you send an SOS with location off.</span></p>' +
+        '<button class="rw-pbtn rw-pbtn--red rw-pbtn--auto"' + A('home-save') + '>' + I('check', 16) + 'Save home address</button></div>' +
+    '</section>';
+  }
+
   function settings(st) {
-    const tabs = [['notifications', 'Alerts', 'bell'], ['offline', 'Offline & Sync', 'wave'], ['language', 'Language', 'flag']];
+    const tabs = [['home', 'Home address', 'home'], ['notifications', 'Alerts', 'bell'], ['offline', 'Offline & Sync', 'wave'], ['language', 'Language', 'flag']];
     let tab = st.settingsTab;
-    if (!tabs.some((t) => t[0] === tab)) tab = 'notifications';
+    /* no home address yet: open on it, since the SOS fallback depends on it */
+    if (!tabs.some((t) => t[0] === tab)) tab = (st.session && st.session.home_address) ? 'notifications' : 'home';
     const pill = (state) => {
       const P = { on: ['On', 'rw-st--ok'], off: ['Off', ''], blocked: ['Blocked', 'rw-st--warn'], unsupported: ['Not supported', ''] }[state] || ['…', ''];
       return '<span class="rw-st ' + P[1] + '"><i></i>' + P[0] + '</span>';
     };
     let body = '';
-    if (tab === 'notifications') {
+    if (tab === 'home') {
+      body = homeSettings(st);
+    } else if (tab === 'notifications') {
       const status = (UG_SETTINGS.alertsStatus || (() => 'unsupported'))();
       try { UG_SETTINGS.refreshPushState(); } catch (e) { }
       const muted = typeof UG_ALARM !== 'undefined' && UG_ALARM.muted();
@@ -753,15 +773,19 @@ const UG_RW = (() => {
               '<i class="rw-mono">' + l[1] + '</i><span><b>' + l[2] + '</b><small>' + l[3] + '</small></span>' + (cur === l[0] ? I('check', 16) : '') + '</button>').join('') + '</div>' +
           '<p class="rw-fine">' + I('info', 14) + 'Official advisories appear in the language the LDRRMO wrote them in.</p></div></section>';
     }
-    /* Layout (Nov 2026): big soft tabs with a hint, then the section's cards
-       side by side on wide screens */
-    const HINT = { notifications: 'Warnings and the alarm', offline: 'Use without signal', language: 'English or Filipino' };
+    /* Layout: a menu of sections on the left (a row of tabs on narrower
+       screens), the chosen section's cards stacked on the right */
+    /* phones show one short word under each icon */
+    const SHORT = { home: 'Home', notifications: 'Alerts', offline: 'Offline', language: 'Language' };
+    const HINT = { home: 'Where help goes in an SOS', notifications: 'Warnings and the alarm', offline: 'Use without signal', language: 'English or Filipino' };
     return '<div class="ug-col rs" style="gap:20px">' +
-      lead('Alerts, language and offline use on this device.') +
-      '<div class="rg-phases rs-tabs" role="tablist">' + tabs.map((t) =>
-        '<button class="' + (tab === t[0] ? 'is-on' : '') + '" role="tab" aria-selected="' + (tab === t[0]) + '"' + A('settings-tab', attr({ v: t[0] })) + '>' +
-          '<b>' + I(t[2], 15) + t[1] + '</b><small>' + HINT[t[0]] + '</small></button>').join('') + '</div>' +
-      '<div class="rs-grid">' + body + '</div>' +
+      '<div class="rs-layout">' +
+        '<nav class="rs-tabs" role="tablist" aria-label="Settings sections">' + tabs.map((t) =>
+          '<button class="' + (tab === t[0] ? 'is-on' : '') + '" role="tab" aria-selected="' + (tab === t[0]) + '"' + A('settings-tab', attr({ v: t[0] })) + '>' +
+            '<i class="rs-ti" aria-hidden="true">' + I(t[2], 18) + '</i><b>' + t[1] + '</b><small>' + HINT[t[0]] + '</small>' +
+            '<em class="rs-short" aria-hidden="true">' + SHORT[t[0]] + '</em></button>').join('') + '</nav>' +
+        '<div class="rs-grid">' + body + '</div>' +
+      '</div>' +
     '</div>';
   }
 
@@ -773,7 +797,6 @@ const UG_RW = (() => {
     const ua = navigator.userAgent || '';
     const device = /iphone|ipad/i.test(ua) ? 'iPhone or iPad' : /android/i.test(ua) ? 'Android phone' : /mac/i.test(ua) ? 'Mac' : /windows/i.test(ua) ? 'Windows computer' : 'this device';
     return '<div class="ug-col rw-offp" style="gap:28px">' +
-      lead('Progressive web app caching keeps the essentials available when networks fail.') +
       /* phone: one compact status line instead of the big hero */
       '<section class="rw-off-st' + (online ? '' : ' is-off') + '"><i></i><div><b>' + (online ? 'Offline copy ready' : 'You are offline') + '</b>' +
         '<span>' + (online ? 'Hotlines, shelters and advisories open without signal.' : 'Showing what was saved on this device.') + '</span></div>' +
@@ -824,7 +847,8 @@ const UG_RW = (() => {
     return '<div class="ug-col rw-sos-page" style="gap:16px">' +
       lead('Sends your location to the Lingayen LDRRMO and your barangay responders.') +
       (failed ? call : '') +
-      (status === 'queued' ? '<div class="rw-warn rw-warn--amber" role="status"><span><b style="display:block">Waiting for signal</b>No internet connection. Your SOS is saved on this device and will be sent automatically as soon as you are back online. If you are in danger, call the LDRRMO now.</span></div>' : '') +
+      (status === 'queued' ? '<div class="rw-warn rw-warn--amber" role="status"><span><b style="display:block">Waiting for signal</b>No internet connection. Your SOS is saved on this device and will be sent automatically as soon as you are back online. If you are in danger, call the LDRRMO now.' +
+        (last.noGps ? '<b style="display:block;margin-top:6px">Your location is off.</b>Turn it on in your phone settings. Until then responders use your registered home address.' : '') + '</span></div>' : '') +
       (status === 'sent' ? '<div class="rw-warn rw-warn--ok" role="status">' + I('check', 16) + '<span>Your SOS was delivered to the LDRRMO.</span></div>' : '') +
       '<section class="rw-sos-card">' +
         '<span class="rw-sos-orb' + (sending ? ' is-busy' : status === 'sent' ? ' is-done' : '') + '">' + I(status === 'sent' ? 'check' : 'alert', 32) +
@@ -836,7 +860,7 @@ const UG_RW = (() => {
       '</section>' +
       (UG_SOS.tracking ? UG_SOS.tracking(st) : '') +
       (last && status === 'sent' ? '<section class="rw-panel rw-panel--flush"><div class="rw-ph"><div><h3>Your SOS</h3></div></div><ul class="rw-kvlist">' +
-        [['Type', UG_SOS.kindLabel(last.kind)], ['Sent', last.at], ['Your location', last.lat != null ? (last.accuracy != null ? 'Found, within ' + Math.round(last.accuracy) + ' m' : 'Found') : 'Not found. Say where you are if you call.'],
+        [['Type', UG_SOS.kindLabel(last.kind)], ['Sent', last.at], ['Your location', last.lat != null ? (last.accuracy != null ? 'Found, within ' + Math.round(last.accuracy) + ' m' : 'Found') : 'Off. Responders use your landmark or registered home address.'],
          ['Who was alerted', last.reach != null ? (last.reach === 1 ? '1 duty officer' : last.reach + ' duty officers') : 'LDRRMO duty officers']].map((r) =>
           '<li><span>' + esc(r[0]) + '</span><b' + (r[0] === 'Who was alerted' ? ' style="color:var(--rw-red)"' : '') + '>' + esc(r[1]) + '</b></li>').join('') + '</ul></section>' : '') +
       (failed ? '' : call) +
@@ -845,15 +869,13 @@ const UG_RW = (() => {
   }
 
   /* ========================================================= phone navigation */
-  const TOP_TABS = [['relief', 'Relief'], ['advisories', 'Advisories'], ['map', 'Map'], ['guides', 'Guides'], ['faqs', 'FAQs']];
-  function phoneTabs(st) {
-    const active = st.route === 'advisory-detail' ? 'advisories' : st.route === 'relief-verify' ? 'relief' : st.route;
-    return '<nav class="rw-ptabs" aria-label="Sections"><div>' + TOP_TABS.map((t) =>
-      '<button class="' + (active === t[0] ? 'is-on' : '') + '"' + (active === t[0] ? ' aria-current="page"' : '') + A('nav', attr({ route: t[0] })) + '>' + t[1] + '<i></i></button>').join('') + '</div></nav>';
-  }
+  /* the section tabs that used to scroll across the phone header now live
+     in the Menu (phoneMenu); the header shows the page title instead */
+  function phoneTabs() { return ''; }
   function phoneBar(st) {
     const r = st.route;
-    const menuOn = ['notifications', 'offline', 'settings', 'reports', 'report-detail'].indexOf(r) !== -1;
+    const menuOn = ['notifications', 'offline', 'settings', 'reports', 'report-detail', 'advisories', 'advisory-detail', 'map',
+      'relief', 'relief-verify', 'guides', 'faqs'].indexOf(r) !== -1;
     const item = (route, label, icon, on) => '<button class="rw-pb-i' + (on ? ' is-on' : '') + '"' + A('nav', attr({ route: route })) + '><span>' + I(icon, 22) + '</span><b>' + label + '</b></button>';
     return '<nav class="rw-pbar" aria-label="Emergency essentials"><div class="rw-pbar-in">' +
       item('home', 'Home', 'home', r === 'home') + item('centers', 'Shelters', 'shelter', r === 'centers') +
@@ -864,15 +886,18 @@ const UG_RW = (() => {
   }
   function phoneMenu(st) {
     const s = st.session || {};
-    const unread = (U.DATA.notifications || []).filter((n) => n.unread).length;
-    /* grouped: what is yours, then the app; each row has a soft chevron */
+    /* grouped by purpose: what is happening, getting ready, then what is
+       yours; each row has a soft chevron. Home, Shelters, SOS and Hotlines sit
+       in the bottom bar; Notifications live behind the bell in the header. */
     const groups = [
-      ['Your activity', [['notifications', 'Notifications', 'bell'], ['reports', 'My Reports', 'doc']]],
-      ['App', [['offline', 'Offline Sync', 'download'], ['settings', 'Settings', 'settings']]]
+      ['Stay informed', [['advisories', 'Advisories', 'megaphone'], ['map', 'Hazard Map', 'map'], ['relief', 'Relief', 'relief']]],
+      ['Be prepared', [['guides', 'Preparedness Guides', 'guide'], ['faqs', 'FAQs', 'faq'], ['offline', 'Offline Sync', 'download']]],
+      ['Your account', [['reports', 'My Reports', 'doc'], ['settings', 'Settings', 'settings']]]
     ];
-    const row = (it) => '<button class="' + (st.route === it[0] || (it[0] === 'reports' && st.route === 'report-detail') ? 'is-on' : '') + '"' + A('nav', attr({ route: it[0] })) + '>' +
-      I(it[2], 20) + '<span>' + it[1] + '</span>' +
-      (it[0] === 'notifications' && unread ? '<em>' + unread + '</em>' : '') + '<i class="rw-pm-chev">' + I('chevron', 16) + '</i></button>';
+    const ON = { 'report-detail': 'reports', 'advisory-detail': 'advisories', 'relief-verify': 'relief' };
+    const cur = ON[st.route] || st.route;
+    const row = (it) => '<button class="' + (cur === it[0] ? 'is-on' : '') + '"' + (cur === it[0] ? ' aria-current="page"' : '') + A('nav', attr({ route: it[0] })) + '>' +
+      I(it[2], 20) + '<span>' + it[1] + '</span>' + '<i class="rw-pm-chev">' + I('chevron', 16) + '</i></button>';
     return '<div class="rw-pm-scrim"' + A('rw-pmenu') + '></div>' +
       '<aside class="rw-pm" aria-label="Menu">' +
         '<div class="rw-pm-h"><span class="rw-pm-av">' + esc((s.name || 'R').trim().charAt(0).toUpperCase()) + '</span>' +

@@ -109,6 +109,16 @@ export async function verifyBackendAudit(db) {
   assert.deepEqual(await rows('select released_at is not null as released from public.dispatch_equipment_use where dispatch_id=$1',[assignment.id]),[{released:true}]);
   const [{assignment: reassigned}] = await as('official',dispatchEquipment,[incident,equipment.id]);
   await as('official',"select public.dispatch_respond($1,'acknowledged')",[reassigned.id]);
+  // 090: every new shared position is kept, in order, as the team's trail
+  await db.query('update public.report_dispatches set last_lat=16.02, last_lng=120.23, last_loc_at=now() where id=$1', [reassigned.id]);
+  await db.query('update public.report_dispatches set last_lat=16.02, last_lng=120.23 where id=$1', [reassigned.id]);
+  await db.query("update public.report_dispatches set last_lat=16.021, last_lng=120.231, last_loc_at=now()+interval '15 seconds' where id=$1", [reassigned.id]);
+  assert.deepEqual(await rows('select lat,lng from public.dispatch_track_points where dispatch_id=$1 order by recorded_at', [reassigned.id]),
+    [{lat: 16.02, lng: 120.23}, {lat: 16.021, lng: 120.231}]);
+  assert.deepEqual(await as('resident', 'select count(*)::int as n from public.dispatch_track_points where dispatch_id=$1', [reassigned.id]), [{n: 2}]);
+  // 089: the resident who reported it hears that a team acknowledged it
+  assert.deepEqual(await rows(`select count(*)::int as n from public.notifications
+    where user_id=$1 and report_id=$2 and type='dispatch_status' and title like '% received your report'`, [users.resident, incident]), [{n: 1}]);
   await as('official',"select public.dispatch_respond($1,'done')",[reassigned.id]);
   assert.deepEqual(await rows(equipmentState,[equipment.id]),[{status:'available'}]);
   assert.deepEqual(await rows('select released_at is not null as released from public.dispatch_equipment_use where dispatch_id=$1',[reassigned.id]),[{released:true}]);
@@ -127,6 +137,11 @@ export async function verifyBackendAudit(db) {
   assert.equal(sweep.sos_expired, 0);
   assert.deepEqual(await as('official', 'select status,expired_at from public.list_pending_sos_receipts() where id=$1', [sos.id]),
     [{status: 'sent', expired_at: null}]);
+  // 089: a resolved SOS no longer asks officers who never tapped it for a receipt
+  const [done] = await rows(`insert into public.sos_log(user_id,barangay,barangay_id,status,requires_staff_receipt)
+    values ($1,$2,$3,'resolved',true) returning id`, [users.resident, local.name, local.id]);
+  assert.deepEqual(await as('official', 'select id from public.list_pending_sos_receipts() where id=$1', [done.id]), []);
+  console.log('PASS Residents hear when a team acknowledges; unanswered SOS stay pending and resolved SOS stop asking for receipts.');
 
   for (const signature of ['public.fanout_road_work(uuid)', 'public.log_client_error(text,jsonb)']) {
     const [permission] = await rows(`select has_function_privilege('anon',$1,'EXECUTE') as anon,
