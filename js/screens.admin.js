@@ -324,10 +324,12 @@ const UG_ADMIN = (function () {
         '<span class="ug-dim">Responder roster</span>' +
         '<button class="ug-btn ug-btn--sm" data-act="load-responders">' + I('users', 14) + 'Load roster</button></div>';
     }
-    const opts = responders.map((r) =>
-      '<option value="' + esc(r.id) + '">' + esc(r.name + (r.unit ? ' · ' + r.unit : '')) + '</option>').join('');
+    const key = 'incident-' + (incident.uuid || incident.id);
+    const current = st.responderPicks?.get(key);
+    const opts = responders.map((r) => '<option value="' + esc(r.id) + '"' + (r.id === current ? ' selected' : '') +
+      '>' + esc(r.name + (r.unit ? ' · ' + r.unit : '')) + '</option>').join('');
     return '<div class="ug-field" style="margin-bottom:10px"><label class="ug-lab">Assign a responder unit</label>' +
-      '<div class="ug-rowf" style="gap:8px" data-responder-picker>' +
+      '<div class="ug-rowf" style="gap:8px" data-responder-picker="' + esc(key) + '">' +
         '<select class="ug-sel-inline" style="flex:1;max-width:none" data-field="assignResponder" aria-label="Responder">' +
           '<option value="">Select a unit</option>' + opts + '</select>' +
         '<button class="ug-btn ug-btn--sm ug-btn--signal" data-act="assign-responder" data-id="' + esc(incident.uuid || incident.id) + '">Assign</button>' +
@@ -381,11 +383,13 @@ const UG_ADMIN = (function () {
         d.dispatch_status || (d.done_at ? 'done' : 'sent')
       );
       /* B1: the inline assign-responder picker */
+      const key = 'dispatch-' + d.id;
+      const current = st.responderPicks?.get(key);
       const opts = ['<option value="">Assign a responder…</option>']
-        .concat(availResponders.map((r) => '<option value="' + esc(r.id) + '">' + esc(r.name || '') + '</option>'))
+        .concat(availResponders.map((r) => '<option value="' + esc(r.id) + '"' + (r.id === current ? ' selected' : '') + '>' + esc(r.name || '') + '</option>'))
         .join('');
       const roster = open && d.report_id && !st.responderRosterError && availResponders.length
-        ? '<div class="ug-rowf" style="gap:6px;margin-top:6px" data-responder-picker>' +
+        ? '<div class="ug-rowf" style="gap:6px;margin-top:6px" data-responder-picker="' + esc(key) + '">' +
             '<select class="ug-sel-inline" style="flex:1;max-width:none" data-field="assignResponder" aria-label="Assign a responder">' + opts + '</select>' +
             '<button class="ug-btn ug-btn--sm ug-btn--signal" data-act="assign-responder" data-id="' + esc(d.report_id || '') + '">Assign</button>' +
           '</div>'

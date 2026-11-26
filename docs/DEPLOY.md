@@ -334,7 +334,7 @@ Run the [migration checker](CHECK-SUPABASE-MIGRATIONS.sql) and apply any missing
 files in order through [096](../migrations/096_barangay_responder_assignment.sql).
 Redeploy `emergency-delivery` using the command above before running
 [089](../migrations/089_super_admin_monitoring.sql) if it is still missing.
-Publish web build `uniguard-v640` after all missing migrations are installed.
+Publish web build `uniguard-v641` after all missing migrations are installed.
 
 Super Admin accounts receive quiet in-app notices for newly filed hazard reports
 and SOS. Open **Records** from the Super Admin home to review older incidents,

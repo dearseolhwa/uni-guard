@@ -62,7 +62,7 @@
     role: 'citizen', view: 'mobile', route: 'home', openId: null,
     offline: false, sevFilter: 'all', incBrgyFilter: 'All', incHazardFilter: 'All', centerFilter: 'all', readNotifs: false,
     corr: {}, declareArmed: false, loading: false, error: null, syncNote: '',
-    barangays: [], users: [], audit: [], responders: [],
+    barangays: [], users: [], audit: [], responders: [], responderPicks: new Map(),
     /* activity log filters (module H) */
     auditQ: '', auditEntity: 'All', auditActor: 'All', auditFrom: '', auditTo: '',
     /* incident queue sort: 'default' (newest first) or 'priority' (severity,
@@ -1007,6 +1007,7 @@
     S.users = null;
     S.audit = null;
     S.responders = [];
+    S.responderPicks.clear();
     S.responderRosterError = '';
     S.auth = blankAuth();
     S.auth.notice = notice;
@@ -1026,6 +1027,7 @@
       Repo.resetScopedData();
       S.lastOpen = null;
       S.responders = [];
+      S.responderPicks.clear();
       S.responderRosterError = '';
       S.loading = false;
       S.error = null;
@@ -4717,12 +4719,16 @@
     'assign-responder': async (d, button) => {
       const owner = S.session;
       if (!requireRole(['barangay_official', 'lgu_ldrrmc']) || isSuperAdmin() || button?.disabled) return;
-      const sel = button?.closest('[data-responder-picker]')?.querySelector('[data-field="assignResponder"]');
+      const picker = button?.closest('[data-responder-picker]');
+      const sel = picker?.querySelector('[data-field="assignResponder"]');
       if (!sel || !sel.value) { toast('Pick a responder unit first', 'warning'); return; }
       button.disabled = sel.disabled = true;
       try {
         await Repo.assignResponder(d.id, sel.value);
-        if (S.session === owner) toast('Responder assigned', 'prepared');
+        if (S.session === owner) {
+          S.responderPicks.delete(picker.dataset.responderPicker);
+          toast('Responder assigned', 'prepared');
+        }
       } catch (e) { if (S.session === owner) toast(e.message, 'warning'); }
       finally { button.disabled = sel.disabled = false; }
       if (S.session === owner) await APP_ACTIONS['load-responders']();
@@ -6182,7 +6188,14 @@
     else if (f === 'auditEntity' || f === 'auditActor' || f === 'auditFrom' || f === 'auditTo'
           || f === 'auditRole' || f === 'auditAction' || f === 'auditBarangay') { S[f] = v; S.auditPage = 1; render(); return; }
     else if (f === 'auditQ') return;
-    else if (f === 'assignResponder') return;
+    else if (f === 'assignResponder') {
+      const key = el.closest('[data-responder-picker]')?.dataset.responderPicker;
+      if (key) {
+        if (v) S.responderPicks.set(key, v);
+        else S.responderPicks.delete(key);
+      }
+      return;
+    }
     else return;
     render();
   });

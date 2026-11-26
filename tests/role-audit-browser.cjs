@@ -813,10 +813,14 @@ async function barangayResponderAssignment(browser, app) {
     const dialog = page.getByRole('dialog', {name:'Add responder'});
     await dialog.getByRole('textbox', {name:'Full name'}).fill('Local fixture responder');
     await dialog.getByRole('button', {name:'Add responder'}).click();
-    await secondRow.getByRole('combobox', {name:'Assign a responder'}).selectOption('responder');
+    const picker = secondRow.getByRole('combobox', {name:'Assign a responder'});
+    await picker.selectOption('responder');
+    await page.evaluate(() => UG_APP.render());
+    assert.equal(await picker.inputValue(), 'responder');
     await secondRow.getByRole('button', {name:'Assign', exact:true}).click();
-    await secondRow.getByText('No responders available.').waitFor();
+    await page.waitForFunction(() => window.responderAssignments.length === 1);
     assert.deepEqual(await page.evaluate(() => window.responderAssignments), [{report:'second', responder:'responder'}]);
+    await secondRow.getByText('No responders available.').waitFor();
   } finally { await context.close(); }
   console.log('PASS The barangay Response Team can register a responder and assign them from the selected dispatch row.');
 }
