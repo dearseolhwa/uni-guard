@@ -783,6 +783,44 @@ async function sosUnitContact(browser, app) {
   console.log('PASS LDRRMO can choose a dispatch unit, see its phone number, and notify it from an unassigned SOS.');
 }
 
+async function barangayResponderAssignment(browser, app) {
+  const {page, context} = await fixture(browser, app);
+  try {
+    await enter(page, app, 'barangay_official', 'dashboard');
+    await page.waitForFunction(() => UG_APP.S.barangays === UG_APP.S.auth.barangays);
+    await page.evaluate(() => {
+      UG_APP.S.session.barangay_id = 'local';
+      UG.DATA.dispatches = Object.fromEntries(['first', 'second'].map(id => [id, [{
+        id, report_id:id, team:'Barangay Response Team', dispatch_status:'sent', instructions:`Dispatch ${id}`
+      }]]));
+      const roster = [];
+      window.responderAssignments = [];
+      Repo.listResponders = async () => [...roster];
+      Repo.client = () => ({from: () => ({insert: fields => ({select: () => ({single: async () => {
+        const data = {...fields, id:'responder', active:true, status:'available'};
+        roster.push(data);
+        return {data};
+      }})})})});
+      Repo.assignResponder = async (report, responder) => {
+        window.responderAssignments.push({report, responder});
+        roster[0].status = 'on_duty';
+      };
+    });
+    await page.locator('[data-act="nav"][data-route="response-team"]:visible').first().click();
+    const secondRow = page.getByRole('row').filter({hasText:'Dispatch second'});
+    await secondRow.getByText('Add a responder to the roster to assign this dispatch.').waitFor();
+    await page.getByRole('button', {name:'Add responder'}).click();
+    const dialog = page.getByRole('dialog', {name:'Add responder'});
+    await dialog.getByRole('textbox', {name:'Full name'}).fill('Local fixture responder');
+    await dialog.getByRole('button', {name:'Add responder'}).click();
+    await secondRow.getByRole('combobox', {name:'Assign a responder'}).selectOption('responder');
+    await secondRow.getByRole('button', {name:'Assign', exact:true}).click();
+    await secondRow.getByText('No responders available.').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.responderAssignments), [{report:'second', responder:'responder'}]);
+  } finally { await context.close(); }
+  console.log('PASS The barangay Response Team can register a responder and assign them from the selected dispatch row.');
+}
+
 module.exports = async function verifyRoleAudits(browser, app) {
   await dispatchFailure(browser, app);
   await dispatchActiveControls(browser, app);
@@ -796,6 +834,7 @@ module.exports = async function verifyRoleAudits(browser, app) {
   await reliefAuditFollowup(browser, app);
   await reliefDocumentPreviews(browser, app);
   await sosUnitContact(browser, app);
+  await barangayResponderAssignment(browser, app);
   await Promise.all([false, true].map(mobile => superAdminMonitoring(browser, app, mobile)));
   await roleSweep(browser, app);
 };

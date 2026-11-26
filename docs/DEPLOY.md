@@ -331,10 +331,10 @@ issued notices in the inbox.
 ### Super Admin monitoring
 
 Run the [migration checker](CHECK-SUPABASE-MIGRATIONS.sql) and apply any missing
-files in order through [095](../migrations/095_sos_dispatch_unit_notice.sql).
+files in order through [096](../migrations/096_barangay_responder_assignment.sql).
 Redeploy `emergency-delivery` using the command above before running
 [089](../migrations/089_super_admin_monitoring.sql) if it is still missing.
-Publish web build `uniguard-v639` after all missing migrations are installed.
+Publish web build `uniguard-v640` after all missing migrations are installed.
 
 Super Admin accounts receive quiet in-app notices for newly filed hazard reports
 and SOS. Open **Records** from the Super Admin home to review older incidents,
@@ -345,11 +345,13 @@ responding units and duty staff retain their own emergency alerts.
 LDRRMO duty staff can open **Contact unit** for an open SOS without an active
 dispatch. Calling uses the dispatch directory phone number. In-app notices
 require migration 095 and go to active staff accounts in the selected unit.
+Migration 096 scopes the responder roster and assignments to the incident
+barangay. Roster entries for barangay responders need a barangay ID.
 
 ## 1. Database
 
 For a fresh database, apply the files in `migrations/` in filename order, from
-`001_align_core_tables.sql` through `095_sos_dispatch_unit_notice.sql`.
+`001_align_core_tables.sql` through `096_barangay_responder_assignment.sql`.
 `000_inspect_current_schema.sql` is optional and read-only. Use the SQL Editor
 and record each full filename. Migration 011 installs `pg_trgm` before creating
 its index. Apply `045_super_admin_improvements.sql`, followed by 046 and 047. Migration 043 promotes the account matching its

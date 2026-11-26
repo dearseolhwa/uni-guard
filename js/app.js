@@ -670,6 +670,13 @@
     }
   }
 
+  async function refreshResponderRoster(owner) {
+    const rows = await Repo.listResponders();
+    if (S.session !== owner) return;
+    S.responders = UG.DATA.responders = rows;
+    S.responderRosterError = '';
+  }
+
   async function loadRouteData(route) {
     const owner = S.session;
     if (!owner || guardRoute(route) !== route) return;
@@ -703,12 +710,14 @@
        directory + unit list + open support requests so the screens have
        data without a separate RPC per render. */
     if (route === 'response-team' || route === 'dispatch-units') {
-      try {
-        if (typeof Repo !== 'undefined' && Repo.loadDispatchDirectory) {
-          await Repo.loadDispatchDirectory();
-        }
-      } catch (e) {}
-      render();
+      await Promise.allSettled([
+        Repo.loadDispatchDirectory(),
+        route === 'response-team' && refreshResponderRoster(owner).catch((error) => {
+          if (S.session === owner) S.responderRosterError = error.message || 'Could not load the responder roster.';
+        })
+      ]);
+      if (S.session === owner && S.route === route) render();
+      return;
     }
     /* Hotlines page: load pending change requests so the Super Admin queue
        and the LGU/BO "Your pending requests" section both render with live
@@ -998,6 +1007,7 @@
     S.users = null;
     S.audit = null;
     S.responders = [];
+    S.responderRosterError = '';
     S.auth = blankAuth();
     S.auth.notice = notice;
     go('home');
@@ -1016,6 +1026,7 @@
       Repo.resetScopedData();
       S.lastOpen = null;
       S.responders = [];
+      S.responderRosterError = '';
       S.loading = false;
       S.error = null;
       S.draft = blankAdvisory(session);
@@ -4435,6 +4446,7 @@
 
     /* ---------------------- barangay official toggles a responder's duty status */
     'admin-responders-toggle': async (d) => {
+      const owner = S.session;
       try {
         /* Responders do not have a dedicated RPC; the official updates the row
            directly through RLS (responders_write policy, scoped to their
@@ -4442,14 +4454,14 @@
         const c = Repo.client();
         if (!c) { toast('Connect to the server to update the roster', 'warning'); return; }
         const { data: saved, error } = await c.from('responders').update({ status: d.next })
-          .eq('id', d.id).select('id');
+          .eq('id', d.id).eq('active', true).neq('status', 'on_duty').select('id');
         if (error) throw new Error(error.message);
         /* row security refuses silently: nothing saved means not allowed */
-        if (!saved || !saved.length) throw new Error('This responder could not be updated. They may belong to another barangay.');
+        if (S.session !== owner) return;
+        if (!saved || !saved.length) throw new Error('This responder is on duty or is no longer in your active roster.');
         toast('Responder status updated', 'prepared');
-        S.responders = await Repo.listResponders(); UG.DATA.responders = S.responders;
-        render();
-      } catch (e) { toast(e.message, 'warning'); }
+        await APP_ACTIONS['load-responders']();
+      } catch (e) { if (S.session === owner) toast(e.message, 'warning'); }
     },
 
     'admin-export-users': () => UG_EXPORTS.run('admin-export-users'),
@@ -4652,24 +4664,68 @@
       });
     },
 
-    'load-responders': async () => {
-      try {
-        S.responders = await Repo.listResponders();
-        UG.DATA.responders = S.responders;
-        toast(S.responders.length ? S.responders.length + ' responder units available' : 'No responder units configured yet',
-          S.responders.length ? 'info' : 'warning');
-      } catch (e) { toast(e.message, 'warning'); }
-      render();
+    'responder-add': () => {
+      const owner = S.session;
+      if (!requireRole(['barangay_official']) || !owner.barangay_id) return;
+      const c = Repo.client();
+      if (!c) { toast('Connect to UniGuard to add a responder', 'warning'); return; }
+      UG_FEATURES.modal({
+        title: 'Add responder',
+        body: '<label class="ug-field"><span class="ug-lab">Full name</span><input class="ug-in" data-roster-name maxlength="120" required></label>' +
+          '<label class="ug-field"><span class="ug-lab">Phone (optional)</span><input class="ug-in" type="tel" data-roster-phone maxlength="40"></label>',
+        footer: '<button class="ug-btn" data-modal-close>Cancel</button><button class="ug-btn ug-btn--signal" data-roster-save>Add responder</button>',
+        onMount: (wrap, close) => {
+          const nameInput = wrap.querySelector('[data-roster-name]');
+          const save = wrap.querySelector('[data-roster-save]');
+          nameInput.focus();
+          save.addEventListener('click', async () => {
+            if (S.session !== owner || save.disabled) return;
+            const name = nameInput.value.trim();
+            if (!name) { toast('Enter the responder’s full name', 'warning'); nameInput.focus(); return; }
+            save.disabled = true;
+            try {
+              const { data, error } = await c.from('responders').insert({
+                name, contact: wrap.querySelector('[data-roster-phone]').value.trim(),
+                unit: 'Barangay Response Team', barangay_id: owner.barangay_id
+              }).select().single();
+              if (error) throw error;
+              close();
+              if (S.session !== owner) return;
+              S.responders = UG.DATA.responders = (UG.DATA.responders || []).concat(data);
+              toast('Responder added to the roster', 'prepared');
+              await APP_ACTIONS['load-responders']();
+            } catch (error) {
+              if (S.session === owner) toast(error.message || 'Could not add the responder', 'warning');
+            } finally { save.disabled = false; }
+          });
+        }
+      });
     },
 
-    'assign-responder': async (d) => {
-      const sel = q('[data-field="assignResponder"]');
+    'load-responders': async () => {
+      const owner = S.session;
+      try {
+        await refreshResponderRoster(owner);
+      } catch (e) {
+        if (S.session !== owner) return;
+        S.responderRosterError = e.message || 'Could not load the responder roster.';
+        toast(S.responderRosterError, 'warning');
+      }
+      if (S.session === owner) render();
+    },
+
+    'assign-responder': async (d, button) => {
+      const owner = S.session;
+      if (!requireRole(['barangay_official', 'lgu_ldrrmc']) || isSuperAdmin() || button?.disabled) return;
+      const sel = button?.closest('[data-responder-picker]')?.querySelector('[data-field="assignResponder"]');
       if (!sel || !sel.value) { toast('Pick a responder unit first', 'warning'); return; }
+      button.disabled = sel.disabled = true;
       try {
         await Repo.assignResponder(d.id, sel.value);
-        toast('Responder assigned', 'prepared');
-      } catch (e) { toast(e.message, 'warning'); }
-      render();
+        if (S.session === owner) toast('Responder assigned', 'prepared');
+      } catch (e) { if (S.session === owner) toast(e.message, 'warning'); }
+      finally { button.disabled = sel.disabled = false; }
+      if (S.session === owner) await APP_ACTIONS['load-responders']();
     },
 
     /* ----------------------------- A1 / A2 / B4 / D2 / D3 (dispatch team features) */

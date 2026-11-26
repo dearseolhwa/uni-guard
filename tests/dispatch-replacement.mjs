@@ -188,6 +188,24 @@ export async function verifyRoles(db) {
     "select id from public.notifications where sos_id=$1 and type='sos_unit_notice'", [outside.id]), []);
   assert.equal((await first("select count(*)::int as n from public.audit_log where entity_id=$1 and action='sos.dispatch_unit_notified'", [outside.id])).n, 1);
   console.log('PASS SOS unit notices are sent only by duty staff to the selected unit and are safe to retry.');
+
+  const [localResponder] = await runAs(official,
+    "insert into public.responders(name,barangay_id) values ('Local fixture responder',$1) returning id", [locality.id]);
+  const [foreignResponder] = await runAs(otherOfficial,
+    "insert into public.responders(name,barangay_id) values ('Outside fixture responder',$1) returning id", [other.id]);
+  await assert.rejects(runAs(official,
+    "insert into public.responders(name,barangay_id) values ('Invalid fixture responder',$1)", [other.id]), {code:'42501'});
+  assert.deepEqual(await runAs(official, 'select id from public.responders where id=$1', [foreignResponder.id]), []);
+  const assign = (actor, reportId, responderId) => value(actor,
+    'select public.assign_responder($1,$2) as value', [reportId,responderId]);
+  await assert.rejects(assign(otherOfficial, noGPS.report_id, foreignResponder.id), {code:'42501'});
+  await assert.rejects(assign(official, noGPS.report_id, foreignResponder.id), /responder from the incident barangay/);
+  const assignment = await assign(official, noGPS.report_id, localResponder.id);
+  assert.equal(assignment.units, 1);
+  assert.deepEqual(await assign(official, noGPS.report_id, localResponder.id), assignment);
+  assert.equal((await first('select status from public.responders where id=$1', [localResponder.id])).status, 'on_duty');
+  await assert.rejects(assign(official, hazard.id, localResponder.id), /no longer available/);
+  console.log('PASS Barangay officials can register and assign their own available responders.');
   await assert.rejects(runAs(otherCitizen, "insert into public.reports(hazard_type,description,severity) values ('Fire','Fixture standard report without position','emergency')"), /location|GPS|coordinates/i);
 
   for (const [kind, target] of [['crime', teams[1]], ['rescue', teams[2]], ['medical', teams[3]]]) {

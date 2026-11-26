@@ -1544,15 +1544,15 @@ const Repo = (function () {
 
   async function listResponders() {
     const c = client();
-    if (!c) return [];
+    if (!c) throw new Error('Connect to UniGuard to load the responder roster.');
     const { data, error } = await c.from('responders').select('*').order('name');
-    if (error) return [];
+    if (error) fail(error);
     return data || [];
   }
 
   async function assignResponder(reportUuid, responderId) {
     const c = client();
-    if (!c) return null;
+    if (!c) throw new Error('Connect to UniGuard to assign a responder.');
     const { data, error } = await c.rpc('assign_responder', { p_report_id: reportUuid, p_responder_id: responderId });
     if (error) fail(error);
     await loadAll();

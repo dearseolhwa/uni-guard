@@ -47,8 +47,8 @@ try {
     if (version === '031') {
       await db.exec("insert into public.road_status(road_name,status) values ('Fixture Road','caution')");
     }
-    if (version >= '081' && version <= '095') {
-      const expected = version === '095' ? 'READY: apply 095.' : `READY: apply ${version} through 095.`;
+    if (version >= '081' && version <= '096') {
+      const expected = version === '096' ? 'READY: apply 096.' : `READY: apply ${version} through 096.`;
       assert.equal(recommendation(await db.exec(checkerSql)), expected);
     }
     try { await db.exec(await readMigration(file)); }
@@ -99,13 +99,14 @@ try {
   await db.exec(await readMigration('093_super_admin_sos_read_only.sql'));
   await db.exec(await readMigration('094_lgu_hotline_management.sql'));
   await db.exec(await readMigration('095_sos_dispatch_unit_notice.sql'));
+  await db.exec(await readMigration('096_barangay_responder_assignment.sql'));
   console.log('PASS Fresh migration chain, legacy hazard and road records, staged help requests and escalation replay.');
   const checkerResults = await db.exec(checkerSql);
   const milestones = checkerResults.find((result) => result.rows?.some((row) => row.migration === '076_super_admin_notifications.sql'))?.rows || [];
   assert.ok(milestones.length > 0);
   assert.deepEqual(milestones.filter((row) => row.status !== 'INSTALLED'), []);
   assert.equal(recommendation(checkerResults),
-    'CURRENT: schema features through 095 are installed.');
+    'CURRENT: schema features through 096 are installed.');
   await db.transaction(async tx => {
     await tx.exec('grant update on public.relief_inventory to authenticated');
     assert.equal(recommendation(await tx.exec(checkerSql)),
@@ -116,7 +117,7 @@ try {
       'STOP: relief security or publication evidence is missing. Review the listed relief milestones.');
     await tx.exec('alter table public.authorized_beneficiaries enable row level security');
   });
-  console.log('Applied the entire 001–095 chain in embedded PostgreSQL with Auth/Storage fixtures.');
+  console.log('Applied the entire 001–096 chain in embedded PostgreSQL with Auth/Storage fixtures.');
   await db.exec(`
     insert into auth.users(id,email) values
       ('00000000-0000-4000-8000-000000000001', 'actor@example.test'),
