@@ -313,7 +313,9 @@ const UG_FEATURES = (function () {
           };
           wrap.querySelector('[data-ok]').addEventListener('click', ok);
           input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
-          setTimeout(() => input.focus(), 30);
+          const isTouch = (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+            (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth <= 900);
+          if (!isTouch) setTimeout(() => input.focus(), 30);
         }
       });
     });

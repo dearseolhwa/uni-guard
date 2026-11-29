@@ -1336,7 +1336,9 @@ const UG_SUPERADMIN = (function () {
         if (!form) return;
         try { form.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { form.scrollIntoView(); }
         const first = form.querySelector('[data-sa-field="newLast"]');
-        if (first) { try { first.focus({ preventScroll: true }); } catch (e) { } }
+        const isTouch = (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+          (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth <= 900);
+        if (first && !isTouch) { try { first.focus({ preventScroll: true }); } catch (e) { } }
       });
     },
     'sa-new-close': () => set({ newAcct: null, newNote: '' }),

@@ -124,15 +124,36 @@
       armToast(same);
       return;
     }
-    /* at most three on screen; the oldest goes first */
-    while (live.length >= 3) dismissToast(live.shift());
+    /* dismiss any active progress toast ("Reading your position...") when a
+       follow-up message arrives so they never stack on top of each other */
+    live.forEach((x) => {
+      if (/\.\.\.$|\u2026$/.test(String(x.__msg || '').trim()) && x.__msg !== msg) dismissToast(x);
+    });
+    const stillLive = Array.prototype.filter.call(toasts.children, (x) => !x.__leaving);
+    /* on small phones keep at most 1 toast so it never covers the header + content;
+       on desktop allow up to 3 */
+    const maxToasts = (typeof window !== 'undefined' && window.innerWidth <= 640) ? 1 : 3;
+    while (stillLive.length >= maxToasts) dismissToast(stillLive.shift());
     const el = document.createElement('div');
     el.className = 'ug-toast ug-toast--' + tone;
     el.__msg = msg;
+    el.style.cursor = 'pointer';
+    el.setAttribute('title', 'Tap to dismiss');
+    el.addEventListener('click', () => dismissToast(el));
     const ic = tone === 'emergency' ? 'alert' : tone === 'prepared' ? 'check' : tone === 'warning' ? 'clock' : 'info';
     el.innerHTML = UG.icon(ic, 16) + '<span>' + UG_UTIL.esc(msg) + '</span><span class="ug-toast-count"></span>';
     toasts.appendChild(el);
     armToast(el);
+  }
+  function isTouchDevice() {
+    return (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+      (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth <= 900);
+  }
+  function clearTransientToasts() {
+    if (!toasts) return;
+    Array.prototype.slice.call(toasts.children).forEach((x) => {
+      if (x && !x.__leaving && !x.classList.contains('ug-toast--emergency')) dismissToast(x);
+    });
   }
   function armToast(el) {
     clearTimeout(el.__timer);
@@ -934,7 +955,7 @@
     if (role === 'citizen' && staffRoutes.has(route)) return 'home';
     return route;
   }
-  const go = (route) => { route = guardRoute(route); S.route = route; S.openId = null; S.notifPanel = false; setHash(route); };
+  const go = (route) => { route = guardRoute(route); if (S.route !== route) clearTransientToasts(); S.route = route; S.openId = null; S.notifPanel = false; setHash(route); };
 
   /* ---------------------------------------------------- console navigation */
   /* The console navigation is a drawer behind a three bar button. Closed by
@@ -3887,7 +3908,7 @@
           const emailEl = wrap.querySelector('[data-invite-email]');
           const brgyEl = wrap.querySelector('[data-invite-brgy]');
           const sendBtn = wrap.querySelector('[data-send]');
-          setTimeout(() => nameEl.focus(), 30);
+          if (!isTouchDevice()) setTimeout(() => nameEl.focus(), 30);
 
           sendBtn.addEventListener('click', async () => {
             const fullName = UG_UTIL.joinName(nameEl.value, firstEl.value);
@@ -5030,7 +5051,7 @@
           const catSel = wrap.querySelector('[data-ben-cat]');
           const catOther = wrap.querySelector('[data-ben-cat-other]');
           catSel.addEventListener('change', () => { catOther.hidden = catSel.value !== 'Other'; if (!catOther.hidden) catOther.focus(); });
-          setTimeout(() => nameEl.focus(), 30);
+          if (!isTouchDevice()) setTimeout(() => nameEl.focus(), 30);
           saveBtn.addEventListener('click', async () => {
             if (saveBtn.disabled) return;
             const name = nameEl.value.trim();

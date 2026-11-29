@@ -2595,7 +2595,7 @@ html[data-portal="resident"] .ug-map .ug-map-warn { background: rgba(255,255,255
 .ug-rw-side .rw-nav > * { flex: none; }
 .rw-acct {
   position: relative; z-index: 1; flex: none; margin: 0 12px 16px; padding: 6px;
-  display: flex; align-items: center; gap: 4px;
+  display: flex; align-items: center; gap: 8px;
   background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); border-radius: 20px;
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 }
@@ -2671,4 +2671,11 @@ html[data-portal="resident"] .ug-map .ug-map-warn { background: rgba(255,255,255
   .ug-rw-side .rw-nav-i { min-height: 38px; padding: 8px 14px; font-size: 14px; }
   .ug-rw-side .rw-nav-sep { margin: 6px 14px; }
   .ug-rw-side .rw-acct { margin-bottom: 12px; }
+}
+@media (max-width: 767px) {
+  .ug-rw .rw-card-h .rw-btn--dark { min-height: 36px; display: inline-flex; align-items: center; padding: 6px 8px !important; }
+  .ug-rw .rw-empty button { min-height: 38px; padding: 8px 14px; display: inline-flex; align-items: center; justify-content: center; }
+  .rw-sc2-tel { min-height: 36px; display: inline-flex; align-items: center; }
+  .rw-hotl-save { min-height: 36px; padding: 6px 12px; }
+  .rw-sc2-acts { gap: 8px; }
 }

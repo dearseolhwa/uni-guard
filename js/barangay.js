@@ -178,7 +178,7 @@ const UG_BRGY = (() => {
       /* phones: the brand (the sidebar carries it on wider screens) */
       (V.sup
         ? '<div class="bg-brand bg-brand--sup"><button class="bg-brand-in"' + A('nav', attr({ route: 'admin-home' })) + ' aria-label="Go to the Super Admin main screen" title="Super Admin main screen">' + U.brandMark(26) +
-            '<span class="bg-word">Uni<em>Guard</em></span></button></div>'
+            '<span class="bg-word">Uni<em>Guard</em></span><span class="bg-chip">Super Admin</span></button></div>'
         : '<button class="bg-brand"' + A('nav', attr({ route: 'dashboard' })) + ' aria-label="Go to Home">' + U.brandMark(26) +
             '<span class="bg-word">Uni<em>Guard</em></span>' +
             (V.chip ? '<span class="bg-chip">' + esc(V.chip) + '</span>' : '') + '</button>') +
