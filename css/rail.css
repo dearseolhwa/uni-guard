@@ -141,44 +141,44 @@
 
 
 /* =========================================================== soft menu style
-   LGU (command), Super Admin (admin) and barangay sidebars: a tall rounded
+   LGU (command) and barangay sidebars: a tall rounded
    panel, roomy pill rows, a round highlight on the current icon while closed
    and a full pill when open, soft dividers under the brand and between
    groups with quiet sentence-case group titles, round count badges. Only the
    shape and spacing change; every role keeps its own colours (below). */
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) { --rl-closed: 78px; }
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-panel { border-radius: 34px; }
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-head { height: 80px; padding: 0 16px; margin: 0 14px; padding-left: 2px; padding-right: 2px;
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) { --rl-closed: 78px; }
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-panel { border-radius: 34px; }
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-head { height: 80px; padding: 0 16px; margin: 0 14px; padding-left: 2px; padding-right: 2px;
   border-bottom: 1px solid var(--rl-line); }
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-brand { height: 48px; padding: 0 6px; border-radius: 999px; }
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-word b { font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-word small { font-weight: 500; letter-spacing: .04em; }
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-brand { height: 48px; padding: 0 6px; border-radius: 999px; }
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-word b { font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-word small { font-weight: 500; letter-spacing: .04em; }
 
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-nav { gap: 4px; padding: 14px 16px 14px; }
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-i { height: 44px; padding: 0 13px; gap: 16px; border-radius: 999px;
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-nav { gap: 4px; padding: 14px 16px 14px; }
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-i { height: 44px; padding: 0 13px; gap: 16px; border-radius: 999px;
   font-size: 14.5px; font-weight: 500; letter-spacing: -.005em; }
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-ico svg { stroke-width: 1.6; }
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-i:hover { background: var(--rl-hover); }
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-i.is-on { font-weight: 600; box-shadow: 0 8px 20px -12px rgba(0,0,0,.45); }
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-ico svg { stroke-width: 1.6; }
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-i:hover { background: var(--rl-hover); }
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-i.is-on { font-weight: 600; box-shadow: 0 8px 20px -12px rgba(0,0,0,.45); }
 
 /* groups: a soft full-width divider, then the title in plain words */
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-g { height: 38px; margin: 8px 0 0; padding: 12px 13px 0; align-items: center; }
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-g::before { top: 0; left: 8px; right: 8px; width: auto; opacity: 1 !important; background: var(--rl-line); }
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-g.is-first { margin-top: 0; }
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-g.is-first::before { display: none; }
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-g span { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--rl-faint); }
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-g { height: 38px; margin: 8px 0 0; padding: 12px 13px 0; align-items: center; }
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-g::before { top: 0; left: 8px; right: 8px; width: auto; opacity: 1 !important; background: var(--rl-line); }
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-g.is-first { margin-top: 0; }
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-g.is-first::before { display: none; }
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-g span { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--rl-faint); }
 
 /* a plain divider between groups (no title) */
 .ug-rail .ugr-div { flex: none; height: 1px; margin: 8px 8px; border: 0; background: var(--rl-line); }
 
 /* counts: a small dot on the icon when closed, a round badge when open */
-:is(.ug-rail.is-pinned, .ug-rail:not(.is-shut).is-hover, .ug-rail:not(.is-shut):has(:focus-visible)).ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-count {
+:is(.ug-rail.is-pinned, .ug-rail:not(.is-shut).is-hover, .ug-rail:not(.is-shut):has(:focus-visible)).ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-count {
   height: 22px; min-width: 22px; padding: 0 6px; border-radius: 999px;
   font-size: 11px; font-weight: 700; background: #fff; color: var(--rl-accent);
 }
-:is(.ug-rail.is-pinned, .ug-rail:not(.is-shut).is-hover, .ug-rail:not(.is-shut):has(:focus-visible)).ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-i.is-on .ugr-count:not(.is-alert) { background: var(--rl-accent); color: #fff; }
+:is(.ug-rail.is-pinned, .ug-rail:not(.is-shut).is-hover, .ug-rail:not(.is-shut):has(:focus-visible)).ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-i.is-on .ugr-count:not(.is-alert) { background: var(--rl-accent); color: #fff; }
 
-.ug-rail:is(.ug-rail--command, .ug-rail--admin, .ug-rail--barangay) .ugr-foot { margin: 0 14px; padding: 12px 2px 16px; }
+.ug-rail:is(.ug-rail--command, .ug-rail--barangay) .ugr-foot { margin: 0 14px; padding: 12px 2px 16px; }
 
 /* ------------------------------------------------------------ the colours
    one per role, as everywhere else in the app */
@@ -196,11 +196,6 @@
   --rl-bg: linear-gradient(180deg, #3F3F46 0%, #27272A 50%, #18181B 100%);
   --rl-accent: #18181B; --rl-tint: #D4D4D8; --rl-ring: #27272A; --rl-glow: rgba(9,9,11,.5);
   --ug-em-left: #FFFFFF; --ug-em-right: #E4E4E7; --ug-em-keel: #A1A1AA; --ug-em-hub: #27272A; --ug-em-dot: #FFFFFF;
-}
-.ug-rail--admin {
-  --rl-bg: linear-gradient(180deg, #A16207 0%, #854D0E 55%, #713F12 100%);
-  --rl-accent: #8A5A00; --rl-tint: #FDE68A; --rl-ring: #854D0E; --rl-glow: rgba(113,63,18,.5);
-  --ug-em-left: #FFFFFF; --ug-em-right: #FDE68A; --ug-em-keel: #FBBF24; --ug-em-hub: #A16207; --ug-em-dot: #FFFFFF;
 }
 .ug-rail--dispatch {
   --rl-bg: linear-gradient(180deg, #D4491C 0%, #B93C0D 55%, #8C2F0E 100%);
@@ -259,3 +254,141 @@
 .ug-rail.is-shut:not(.is-pinned) .ugr-grp.has-on > .ugr-par { background: var(--rl-on-bg, #fff); color: var(--rl-accent); }
 /* open rail, group folded but holding the current page: the parent is the pill */
 :is(.ug-rail.is-pinned, .ug-rail:not(.is-shut).is-hover) .ugr-grp.has-on:not(.is-open) > .ugr-par { background: var(--rl-on-bg, #fff); color: var(--rl-accent); }
+
+
+/* =================================================== Super Admin sidebar
+   A white panel with dark gold accents and brown ink: the brand, a
+   Super Admin / Operations switch (gold on the chosen half), plain group
+   titles over flat rows, Settings and Sign out at the foot. The current
+   page is bold with a line on the panel's right edge, open or closed; the tile
+   is hover only. Closed,
+   the titles stay readable over the icons and the account's initial stands in
+   for the switch. The panel runs to the frame's edges and has no corners of its
+   own: the frame rounds the two on the left. The page beside it is grey, so the two separate. */
+.ug-rail--admin {
+  --rl-gap: 0px; --rl-closed: 96px; --rl-open: 264px; --rl-row: 48px; --rl-ic: 22px;
+  --rl-bg: #fff;
+  --rl-fg: #2E2006; --rl-dim: #3A2A08; --rl-faint: #665A45;
+  --rl-line: #DEDEE4; --rl-hover: #F3F3F6; --rl-soft: #E9E9EF;
+  --rl-accent: #7A4E00; --rl-tint: #8A5A00; --rl-ring: #fff; --rl-glow: rgba(30,30,45,.4);
+  --ug-em-left: #A16207; --ug-em-right: #E5A520; --ug-em-keel: #713F12; --ug-em-hub: #FFFFFF; --ug-em-dot: #A16207;
+}
+.ug-rail.ug-rail--admin .ugr-panel { border-radius: 0; box-shadow: none; padding: 2px 0 2px 2px; box-sizing: border-box; }
+.ug-rail.ug-rail--admin :is(.ugr-i, .ugr-brand, .ugr-pin, .ugr-swb, .ugr-i.is-on):focus-visible { outline: 2px solid var(--rl-accent); outline-offset: -2px; }
+.ug-rail.ug-rail--admin .ugr-swb.is-on:focus-visible { outline-color: #fff; outline-offset: -4px; }
+
+/* head */
+.ug-rail.ug-rail--admin .ugr-head { height: 72px; padding: 0 18px 0 16px; }
+.ug-rail.ug-rail--admin .ugr-pin { right: 16px; }
+.ug-rail.ug-rail--admin .ugr-brand { padding: 0 13px; gap: 12px; }
+.ug-rail.ug-rail--admin .ugr-word { padding-right: 34px; }
+.ug-rail.ug-rail--admin .ugr-word small { max-width: 112px; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.ug-rail.ug-rail--admin.is-pinned .ugr-pin { background: var(--rl-accent); border-color: var(--rl-accent); color: #fff; }
+
+/* the switch; the initial takes its place while closed */
+.ug-rail--admin .ugr-swbox { position: relative; flex: none; height: 44px; margin: 4px 16px 12px; }
+.ug-rail--admin .ugr-swav {
+  position: absolute; left: 10px; top: 2px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
+  display: grid; place-items: center; background: linear-gradient(140deg, #A66A08, #7A4E00); color: #fff; font: inherit; font-size: 16px; font-weight: 700;
+  transition: opacity .12s;
+}
+.ug-rail--admin .ugr-sw {
+  position: absolute; left: 0; top: 0; width: calc(var(--rl-open) - 36px); height: 44px; padding: 4px;
+  display: grid; grid-template-columns: 1fr 1fr; border-radius: 12px; background: #F0F0F4;
+  opacity: 0; pointer-events: none; transition: opacity .12s;
+}
+.ug-rail.ug-rail--admin .ugr-swb {
+  position: relative; min-width: 0; padding: 0 6px; border: 0; border-radius: 9px; background: none; cursor: pointer;
+  text-align: center;
+  font: inherit; font-size: 13.5px; font-weight: 500; color: var(--rl-dim); white-space: nowrap; transition: color .15s, background .15s;
+}
+.ug-rail.ug-rail--admin .ugr-swb:hover { color: var(--rl-fg); }
+.ug-rail.ug-rail--admin .ugr-swb.is-on, .ug-rail.ug-rail--admin .ugr-swb.is-on:hover { background: linear-gradient(140deg, #A66A08, #7A4E00); color: #fff; font-weight: 600; }
+.ug-rail--admin .ugr-swdot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 999px; background: #DC2626; box-shadow: 0 0 0 1.5px #fff; }
+:is(.ug-rail--admin.is-pinned, .ug-rail--admin:not(.is-shut).is-hover, .ug-rail--admin:not(.is-shut):has(:focus-visible)) .ugr-sw { opacity: 1; pointer-events: auto; transition: opacity .18s .08s; }
+:is(.ug-rail--admin.is-pinned, .ug-rail--admin:not(.is-shut).is-hover, .ug-rail--admin:not(.is-shut):has(:focus-visible)) .ugr-swav { opacity: 0; pointer-events: none; }
+
+/* rows */
+.ug-rail.ug-rail--admin .ugr-nav { gap: 2px; padding: 12px 18px 16px 16px; scrollbar-width: none; }
+.ug-rail.ug-rail--admin .ugr-nav::-webkit-scrollbar { display: none; }
+/* closed, a row is a circle centred in the 60px column; open, it is the full
+   width. The icon stays at the same 19px either way, so it never shifts. */
+.ug-rail.ug-rail--admin .ugr-i {
+  width: var(--rl-row); height: var(--rl-row); margin-left: calc((60px - var(--rl-row)) / 2); padding: 0 calc((var(--rl-row) - var(--rl-ic)) / 2); gap: 14px;
+  border-radius: 12px; overflow: visible; font-size: 15.5px; font-weight: 500; letter-spacing: -.005em;
+}
+:is(.ug-rail--admin.is-pinned, .ug-rail--admin:not(.is-shut).is-hover, .ug-rail--admin:not(.is-shut):has(:focus-visible)).ug-rail .ugr-i { width: 100%; margin-left: 0; padding: 0 8px 0 calc((60px - var(--rl-ic)) / 2); }
+.ug-rail.ug-rail--admin .ugr-ico, .ug-rail.ug-rail--admin .ugr-ico svg { width: var(--rl-ic); height: var(--rl-ic); }
+.ug-rail.ug-rail--admin .ugr-ico svg { stroke-width: 1.5; }
+.ug-rail.ug-rail--admin .ugr-i.is-on { background: none; color: var(--rl-accent); font-weight: 700; box-shadow: none; }
+.ug-rail.ug-rail--admin .ugr-i.is-on:hover { background: var(--rl-hover); }
+.ug-rail.ug-rail--admin .ugr-i.is-on .ugr-ico svg { stroke-width: 2; }
+.ug-rail.ug-rail--admin .ugr-i.is-on::after {
+  content: ''; position: absolute; top: 50%; right: calc(-18px - (60px - var(--rl-row)) / 2); width: 5px; height: 28px; margin-top: -14px;
+  border-radius: 4px 0 0 4px; background: #B9770E;
+}
+:is(.ug-rail--admin.is-pinned, .ug-rail--admin:not(.is-shut).is-hover, .ug-rail--admin:not(.is-shut):has(:focus-visible)).ug-rail .ugr-i.is-on::after { right: -18px; }
+.ug-rail.ug-rail--admin .ugr-i.is-on:focus-visible { outline-color: var(--rl-accent); outline-offset: -4px; }
+/* group titles: centred over the icons when closed, left when open */
+.ug-rail.ug-rail--admin .ugr-g { height: 30px; margin: 14px 0 0; padding: 0; }
+.ug-rail.ug-rail--admin .ugr-g::before { display: none; }
+.ug-rail.ug-rail--admin .ugr-g span { position: static; width: 60px; text-align: center; opacity: 1; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--rl-faint); }
+:is(.ug-rail--admin.is-pinned, .ug-rail--admin:not(.is-shut).is-hover, .ug-rail--admin:not(.is-shut):has(:focus-visible)).ug-rail .ugr-g span { width: auto; padding-left: 20px; text-align: left; font-size: 13px; }
+
+/* counts */
+:is(.ug-rail--admin.is-pinned, .ug-rail--admin:not(.is-shut).is-hover, .ug-rail--admin:not(.is-shut):has(:focus-visible)).ug-rail .ugr-count { height: 24px; min-width: 24px; font-size: 12px; }
+.ug-rail.ug-rail--admin .ugr-count { top: calc((var(--rl-row) - var(--rl-ic)) / 2 - 2px); left: calc((var(--rl-row) - var(--rl-ic)) / 2 + 15px); background: #D9920A; box-shadow: 0 0 0 2px var(--rl-ring); }
+.ug-rail.ug-rail--admin .ugr-count.is-alert { background: #DC2626; }
+:is(.ug-rail--admin.is-pinned, .ug-rail--admin:not(.is-shut).is-hover, .ug-rail--admin:not(.is-shut):has(:focus-visible)).ug-rail .ugr-count { margin-right: 2px; background: var(--rl-accent); color: #fff; font-weight: 700; box-shadow: none; }
+:is(.ug-rail--admin.is-pinned, .ug-rail--admin:not(.is-shut).is-hover, .ug-rail--admin:not(.is-shut):has(:focus-visible)).ug-rail .ugr-count.is-alert { background: #DC2626; color: #fff; }
+:is(.ug-rail--admin.is-pinned, .ug-rail--admin:not(.is-shut).is-hover, .ug-rail--admin:not(.is-shut):has(:focus-visible)).ug-rail .ugr-i.is-on .ugr-count:not(.is-alert) { background: var(--rl-accent); color: #fff; }
+.ug-rail.ug-rail--admin .ugr-i.is-on .ugr-count { box-shadow: 0 0 0 2px var(--rl-ring); }
+:is(.ug-rail--admin.is-pinned, .ug-rail--admin:not(.is-shut).is-hover, .ug-rail--admin:not(.is-shut):has(:focus-visible)).ug-rail .ugr-i.is-on .ugr-count { box-shadow: none; }
+
+/* foot: the line is inset */
+.ug-rail.ug-rail--admin .ugr-foot { position: relative; gap: 2px; padding: 10px 18px 14px 16px; border-top: 0; }
+.ug-rail.ug-rail--admin .ugr-foot::before { content: ''; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: linear-gradient(90deg, transparent, var(--rl-line) 20%, var(--rl-line) 80%, transparent); }
+.ug-rail.ug-rail--admin .ugr-out { background: none; color: var(--rl-fg); }
+.ug-rail.ug-rail--admin .ugr-out:hover { background: var(--rl-hover); color: var(--rl-fg); }
+
+/* shorter windows: closer rows, so as many pages as possible stay in view */
+@media (max-height: 1020px) {
+  .ug-rail--admin { --rl-row: 44px; }
+  .ug-rail.ug-rail--admin .ugr-g { height: 26px; margin-top: 8px; }
+  .ug-rail--admin .ugr-swbox { margin-bottom: 2px; }
+}
+@media (max-height: 900px) {
+  .ug-rail--admin { --rl-row: 40px; }
+  .ug-rail.ug-rail--admin .ugr-head { height: 64px; }
+  .ug-rail.ug-rail--admin .ugr-nav { gap: 0; }
+  .ug-rail.ug-rail--admin .ugr-g { height: 24px; margin-top: 5px; }
+  .ug-rail.ug-rail--admin .ugr-foot { padding: 6px 18px 8px 16px; gap: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ug-rail--admin :is(.ugr-sw, .ugr-swav, .ugr-swb, .ugr-i) { transition: none !important; }
+}
+
+/* the page beside the panel: a very light grey, just off the white panel (the rail is in the
+   page on phones too, only hidden, so this is for wider screens) */
+@media (min-width: 768px) {
+  html .ug-frame.ug-bg:has(.ug-rail--admin) { background: #F1F1F4 !important; }
+  html .ug-bg:has(.ug-rail--admin) .bg-top { background: #F8F8FA; border-bottom-color: #E2E2E7; }
+  /* small text that sits straight on the grey, darkened to stay readable */
+  html .ug-bg:has(.ug-rail--admin) .bg-head .bg-pill { color: #6B4500 !important; }
+  html .ug-bg:has(.ug-rail--admin) .nt-foot { color: #55555F !important; }
+  .ug-sa .sa-frame:has(> .ug-rail--admin) { background: #F1F1F4; }
+}
+
+/* one frame for both halves: the Super Admin screen and the Operations console
+   are separate screens, so the surround, margin, corners, border and shadow are
+   set the same here (the sidebar must not move when switching). The console's
+   own values are in css/design.css, the 1100px step included. */
+@media (min-width: 768px) {
+  .ug-sa .sa-wrap { padding: 0; }
+  .ug-sa .sa-frame { max-width: none; border-radius: 0; box-shadow: none; }
+}
+@media (min-width: 1100px) {
+  .ug-sa .sa-wrap { padding: 14px; }
+  .ug-sa .sa-frame { border-radius: 28px; border: 1px solid rgba(255,255,255,.7); box-shadow: 0 20px 60px -15px rgba(0,0,0,.18); }
+  html[data-portal="admin"] body:has(.ug-rail--admin) { background: #E4E6EE !important; }
+}

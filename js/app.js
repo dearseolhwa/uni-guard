@@ -744,6 +744,8 @@
       return;
     }
     /* Module G: reports and documentation loads its own register */
+    /* the Super Admin's own analytics and documents, beside the Operations ones */
+    if ((route === 'analytics' || route === 'reporting') && isSuperAdmin()) UG_SAR.enter(route);
     if (route === 'reporting') {
       if (typeof UG_REPORTING !== 'undefined') { try { await UG_REPORTING.loadRoute(); } catch (e) { } }
       return;
@@ -1003,7 +1005,7 @@
     S.session = null;
     UG_FEATURES.closeDialogs();
     UG_REPORTING.reset();
-    UG_SUPERADMIN.reset();
+    UG_SUPERADMIN.reset(); UG_SAR.reset();
     toasts?.replaceChildren();
     S.lastOpen = null;
     S.loading = false;
@@ -1031,7 +1033,7 @@
     if (!hasSameScope(S.session, session)) {
       UG_FEATURES.closeDialogs();
       UG_REPORTING.reset();
-      UG_SUPERADMIN.reset();
+      UG_SUPERADMIN.reset(); UG_SAR.reset();
       UG_URGENT.reset();
       UG_DISPATCH.signedOut();
       Repo.resetScopedData();
@@ -4406,7 +4408,7 @@
     },
 
     'open-audit': (d) => {
-      const a = (S.audit || []).find((x) => x.id === d.id);
+      const a = (S.audit || []).find((x) => x.id === d.id) || UG_SUPERADMIN.auditRow(d.id);
       if (!a) return;
       const kv = (k, v) => '<div class="ug-rowf ug-between" style="gap:12px;font-size:12px;padding:7px 0;border-bottom:1px solid var(--ug-line)"><span class="ug-dim">' + UG_UTIL.esc(k) + '</span><span style="text-align:right;max-width:60%">' + UG_UTIL.esc(v) + '</span></div>';
       const roleLabel = (r) => {
@@ -5934,7 +5936,9 @@
     /* Reports and Documentation module actions (module G) */
     (typeof UG_REPORTING !== 'undefined' && UG_REPORTING.actions) ? UG_REPORTING.actions : {},
     /* Super Admin home screen actions, all named 'sa-*' */
-    (typeof UG_SUPERADMIN !== 'undefined' && UG_SUPERADMIN.actions) ? UG_SUPERADMIN.actions : {}
+    (typeof UG_SUPERADMIN !== 'undefined' && UG_SUPERADMIN.actions) ? UG_SUPERADMIN.actions : {},
+    /* Super Admin analytics and documents, all named 'sar-*' */
+    (typeof UG_SAR !== 'undefined' && UG_SAR.actions) ? UG_SAR.actions : {}
   );
 
   /* --------------------------------------------------------------- listeners */

@@ -1239,3 +1239,11 @@ html[data-portal="barangay"] .rf-steps .rf-stepper li.is-on i { background: #052
   .rf-steps.rsf-modal .rsf-sec h4 b { display: none; }
   .rf-steps.rsf-modal .rsf-loc { border: 0 !important; background: #F1F2F4 !important; border-radius: 999px !important; }
 }
+
+/* smallest phones: the notice's two buttons and its close button stay inside
+   the card (they were wider than it, so the page scrolled sideways) */
+@media (max-width: 374.98px) {
+  html .ug-note2 { grid-template-columns: 20px minmax(0, auto) minmax(0, 1fr) 34px; column-gap: 8px; }
+  html .ug-note2 .n2-go { padding: 0 12px; }
+  html .ug-note2 .n2-go--q { grid-column: 3 / -1; min-width: 0; padding: 0 2px; white-space: normal; text-align: left; }
+}

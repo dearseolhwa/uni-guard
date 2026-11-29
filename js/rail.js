@@ -76,7 +76,7 @@ const UG_RAIL = (() => {
   /* picking a section closes the hovered rail (the pin button does not) */
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('.ug-rail button');
-    if (!b || b.classList.contains('ugr-pin') || b.hasAttribute('data-rail-group')) return;
+    if (!b || b.classList.contains('ugr-pin') || b.classList.contains('ugr-swav') || b.hasAttribute('data-rail-group')) return;
     const r = b.closest('.ug-rail');
     if (r.classList.contains('is-pinned')) return;
     clearTimeout(openTimer); openTimer = 0;
@@ -140,8 +140,24 @@ const UG_RAIL = (() => {
     try { localStorage.setItem(GROUP_KEY, JSON.stringify(st)); } catch (err) { }
   }, true);
 
+  /* a two-part switch under the brand (Super Admin / Operations):
+     [{ label, attrs, on, count }]. The closed rail shows the account's initial
+     in its place; tapping that keeps the sidebar open, which is the only way
+     in on a touch screen. It is out of the tab order because focusing anything
+     in the rail already opens it. */
+  function switcher(parts, u) {
+    return '<div class="ugr-swbox">' +
+      '<button type="button" class="ugr-swav" data-act="rail-pin" tabindex="-1" aria-label="Open the sidebar" title="' + esc((u.name || '') + (u.sub ? ', ' + u.sub : '')) + '">' + esc(u.initial || '?') + '</button>' +
+      '<div class="ugr-sw" role="group" aria-label="Switch section">' + parts.map((p) => {
+        const n = Number(p.count) || 0;
+        return '<button type="button" class="ugr-swb' + (p.on ? ' is-on' : '') + '"' + (p.attrs || '') + (p.on ? ' aria-current="true"' : '') +
+          (n ? ' aria-label="' + esc(p.label + ', ' + n + ' open SOS') + '"' : '') + '><span>' + esc(p.label) + '</span>' +
+          (n ? '<i class="ugr-swdot" aria-hidden="true"></i>' : '') + '</button>';
+      }).join('') + '</div></div>';
+  }
+
   /* opts: { theme, id, label, brand: { attrs, label, sub }, groups: [{ title, items }],
-             tools: [items], user: { initial, name, sub }, signout: attrs } */
+             switch: [parts], tools: [items], user: { initial, name, sub }, signout: attrs } */
   function html(opts) {
     const pin = pinned();
     const cls = 'ug-rail ug-rail--' + opts.theme + (pin ? ' is-pinned' : '') +
@@ -157,6 +173,7 @@ const UG_RAIL = (() => {
           '</button>' +
           '<button type="button" class="ugr-pin" data-act="rail-pin" aria-pressed="' + pin + '" aria-label="' + pinLabel + '" title="' + pinLabel + '">' + ICON.pin + '</button>' +
         '</div>' +
+        (opts.switch ? switcher(opts.switch, u) : '') +
         '<nav class="ugr-nav"' + (opts.id ? ' id="' + esc(opts.id) + '"' : '') + ' aria-label="' + esc(opts.label || 'Sections') + '">' +
           opts.groups.filter((g) => g.items.length).map((g, i) =>
             (g.title ? '<p class="ugr-g' + (i ? '' : ' is-first') + '"><span>' + esc(g.title) + '</span></p>'
@@ -169,8 +186,8 @@ const UG_RAIL = (() => {
              portal without one (dispatch) asks for them here (opts.account) */
           (opts.account ? '<div class="ugr-me" title="' + esc((u.name || '') + (u.sub ? ' · ' + u.sub : '')) + '">' +
             '<span class="ugr-av">' + esc(u.initial || '?') + '</span>' +
-            '<span class="ugr-lbl"><b>' + esc(u.name || '') + '</b>' + (u.sub ? '<small>' + esc(u.sub) + '</small>' : '') + '</span></div>' +
-          item({ attrs: opts.signout || ' data-act="logout"', icon: ICON.logout, label: 'Sign out' }, 'ugr-out') : '') +
+            '<span class="ugr-lbl"><b>' + esc(u.name || '') + '</b>' + (u.sub ? '<small>' + esc(u.sub) + '</small>' : '') + '</span></div>' : '') +
+          (opts.account || opts.signout ? item({ attrs: opts.signout || ' data-act="logout"', icon: ICON.logout, label: 'Sign out' }, 'ugr-out') : '') +
         '</div>' +
       '</div>' +
     '</aside>';

@@ -1544,6 +1544,17 @@ const Repo = (function () {
     return (r.data || []).map((a) => shape(a, null));
   }
 
+  /* the newest entries made by Super Admins. listAudit's newest entries are
+     everyone's, so on a busy day it can hold none of theirs. */
+  async function listSuperAudit(limit) {
+    const c = client();
+    if (!c) return [];
+    const { data, error } = await c.from('audit_log_with_actor').select('*').eq('actor_role', 'super_admin')
+      .order('created_at', { ascending: false }).limit(limit || 500);
+    if (error) fail(error);
+    return data || [];
+  }
+
   async function listResponders() {
     const c = client();
     if (!c) return [];
@@ -2136,7 +2147,7 @@ const Repo = (function () {
     createAdvisory, updateCenter, setShelterOccupancy, createCenter, createHotline, updateHotline, deleteHotline,
     markRead, markAllRead, listBarangays,
     declareEmergency, subscribedDeviceCount,
-    analytics, analyticsFromViews, writeReliefStock, listUsers, adminUsers, adminAccountDirectory, adminEditStaffAccount, listAudit, listResponders, assignResponder,
+    analytics, analyticsFromViews, writeReliefStock, listUsers, adminUsers, adminAccountDirectory, adminEditStaffAccount, listAudit, listSuperAudit, listResponders, assignResponder,
     dispatchReportV2, loadDispatches, loadDispatchDirectory,
     /* change request workflow (master prompt · Emergency Hotlines approval) */
     loadChangeRequests, submitChangeRequest, approveChangeRequest, rejectChangeRequest,

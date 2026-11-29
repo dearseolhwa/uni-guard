@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="css/tokens.css?v=561">
 <link rel="stylesheet" href="css/fonts.css?v=561">
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="css/app.css?v=631">
+<link rel="stylesheet" href="css/app.css?v=732">
 <link rel="stylesheet" href="css/screens.css?v=610">
 <link rel="stylesheet" href="css/screens-additions.css?v=618">
 <link rel="stylesheet" href="css/dispatch.css?v=561">
@@ -34,16 +34,16 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="css/design.css?v=561">
 <!-- Super Admin home screen (copied from the React app); every rule is scoped under .ug-sa -->
-<link rel="stylesheet" href="css/superadmin.css?v=579">
+<link rel="stylesheet" href="css/superadmin.css?v=732">
 <link rel="stylesheet" href="css/resident.css?v=614">
-<link rel="stylesheet" href="css/barangay.css?v=659">
+<link rel="stylesheet" href="css/barangay.css?v=727">
 <link rel="stylesheet" href="css/dispatch-portal.css?v=588">
 <link rel="stylesheet" href="css/auth.css?v=589">
 <link rel="stylesheet" href="css/staff-pages.css?v=636">
 <link rel="stylesheet" href="css/soft-accents.css?v=580">
 <link rel="stylesheet" href="css/type.css?v=561">
 <!-- the one sidebar every portal uses (js/rail.js); last so no portal sheet restyles it -->
-<link rel="stylesheet" href="css/rail.css?v=626">
+<link rel="stylesheet" href="css/rail.css?v=713">
 <!-- the bell's notification panel (js/screens.js notifPanel) -->
 <link rel="stylesheet" href="css/notif-panel.css?v=604">
 </head>
@@ -107,16 +107,18 @@
 <!-- per-hazard alarm sounds, used by the alert overlay, the queues and the dispatch portal -->
 <script src="js/alarm.js?v=561"></script>
 
-<script src="js/screens.js?v=631"></script>
+<script src="js/screens.js?v=722"></script>
 <!-- the one sidebar every portal uses (css/rail.css) -->
-<script src="js/rail.js?v=623"></script>
+<script src="js/rail.js?v=702"></script>
 <script src="js/screens.web.js?v=620"></script>
 <script src="js/resident.js?v=599"></script>
-<script src="js/barangay.js?v=635"></script>
+<script src="js/barangay.js?v=731"></script>
 <script src="js/screens.auth.js?v=589"></script>
 <script src="js/screens.admin.js?v=623"></script>
 <!-- Super Admin home screen: Overview, Accounts, Activity (route admin-home) -->
-<script src="js/screens.superadmin.js?v=619"></script>
+<script src="js/screens.superadmin.js?v=732"></script>
+<!-- Super Admin analytics and documents -->
+<script src="js/superadmin-reports.js?v=731"></script>
 
 <!-- feature modules: render functions + data shape, loaded before repo so they
      can seed UG.DATA defaults that the repo overwrites when Supabase is reachable. -->
@@ -135,13 +137,13 @@
 <!-- Module export definitions (hotlines, analytics, admin, relief, guides, dispatch) -->
 <script src="js/exports.js?v=576"></script>
 
-<script src="js/repo.js?v=585"></script>
+<script src="js/repo.js?v=731"></script>
 <script src="js/auth.js?v=585"></script>
 <!-- road routes for the response tracking maps (public OSRM) -->
 <script src="js/route.js?v=584"></script>
 <script src="js/map.js?v=613"></script>
 <script src="js/features.js?v=569"></script>
 <script src="js/pwa.js?v=576"></script>
-<script src="js/app.js?v=631"></script>
+<script src="js/app.js?v=731"></script>
 </body>
 </html>

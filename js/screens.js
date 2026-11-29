@@ -3294,7 +3294,7 @@ const UG_SCREENS = (() => {
       case 'advisory-detail': return mAdvisoryDetail(st);
       case 'centers': return dCenters(st);
       case 'hotlines': return dHotlines(st);
-      case 'analytics': return dAnalytics(st);
+      case 'analytics': return typeof UG_SAR !== 'undefined' ? UG_SAR.page('analytics', st, () => dAnalytics(st)) : dAnalytics(st);
       case 'relief': return UG_RELIEF.dRelief(st);
       case 'relief-verify': return UG_RELIEF.mReliefVerify(st);
       case 'roadwork': return UG_ROADWORK.dRoadwork(st);
@@ -3334,7 +3334,8 @@ const UG_SCREENS = (() => {
       case 'response-team': return (typeof UG_ADMIN !== 'undefined' && UG_ADMIN.responseTeam) ? UG_ADMIN.responseTeam(st) : dDashboard(st);
       case 'dispatch-units': return (typeof UG_ADMIN !== 'undefined' && UG_ADMIN.dispatchUnits) ? UG_ADMIN.dispatchUnits(st) : dDashboard(st);
       case 'settings': return (typeof UG_SETTINGS !== 'undefined') ? UG_SETTINGS.dSettings(st) : dDashboard(st);
-      case 'reporting': return (typeof UG_REPORTING !== 'undefined') ? UG_REPORTING.dReporting(st) : dDashboard(st);
+      case 'reporting': return typeof UG_REPORTING === 'undefined' ? dDashboard(st)
+        : typeof UG_SAR !== 'undefined' ? UG_SAR.page('reporting', st, () => UG_REPORTING.dReporting(st)) : UG_REPORTING.dReporting(st);
       /* the same two-column Offline Readiness page residents get on a wide screen
          (the phone layout squeezed into one narrow column looked unfinished) */
       case 'offline': return (typeof UG_WEB !== 'undefined' && UG_WEB.cwOffline) ? UG_WEB.cwOffline(st)

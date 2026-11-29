@@ -118,9 +118,10 @@ const UG_BRGY = (() => {
   }
 
   /* the shared sidebar (js/rail.js): navy for the barangay, charcoal for the
-     LDRRMO, gold for the Super Admin working in the console */
+     LDRRMO. The Super Admin has its own (supRail) */
   function rail(st, V) {
     const s = st.session || {};
+    if (V.sup) return supRail(st, V);
     const route = activeRoute(st.route);
     const counts = navCounts(s, V);
     const items = V.nav.map((n) => ({ route: n[0], attrs: A('nav', attr({ route: n[0] })), icon: I(NAV_ICON[n[0]] || 'info', 20), label: n[1],
@@ -152,18 +153,50 @@ const UG_BRGY = (() => {
     const flat = list.map((it) => it.children && it.children.length === 1 ? it.children[0] : it);
     const settings = all.find((it) => it.route === 'settings');
     const grouped = [{ items: flat.concat(settings ? [settings] : []) }];
-    const groups = V.sup
-      ? [{ title: 'Super Admin', items: [{ attrs: A('nav', attr({ route: 'admin-home' })), icon: I('shield', 20), label: 'Main screen' }] }].concat(grouped)
-      : grouped;
     return UG_RAIL.html({
-      theme: V.sup ? 'admin' : V.lgu ? 'command' : 'barangay', id: 'ug-console-nav', label: 'Sections',
-      brand: V.sup ? { attrs: A('nav', attr({ route: 'admin-home' })), label: 'Go to the Super Admin main screen', sub: 'Super Admin' }
-        : { attrs: A('nav', attr({ route: 'dashboard' })), label: 'Go to Home', sub: V.lgu ? 'LDRRMO' : (s.barangay ? 'Brgy. ' + s.barangay : 'Barangay') },
-      groups: groups,
+      theme: V.lgu ? 'command' : 'barangay', id: 'ug-console-nav', label: 'Sections',
+      brand: { attrs: A('nav', attr({ route: 'dashboard' })), label: 'Go to Home', sub: V.lgu ? 'LDRRMO' : (s.barangay ? 'Brgy. ' + s.barangay : 'Barangay') },
+      groups: grouped,
       user: { initial: UG_RAIL.initial(s.name, V.lgu ? 'L' : 'B'), name: s.name || (V.lgu ? 'LDRRMO Officer' : 'Barangay Official'),
-        sub: V.sup ? 'Super Admin' : V.lgu ? 'LDRRMO Staff' : 'Barangay official' },
+        sub: V.lgu ? 'LDRRMO Staff' : 'Barangay official' },
       /* the profile and Sign out, formerly in the header's grid menu */
       account: true
+    });
+  }
+
+  /* the Super Admin in the console: the Operations half of the sidebar's
+     switch. Every page is in view under its group title, nothing folds;
+     Settings and Sign out stay at the foot. Pages both halves link to
+     (Analytics, Reports, Settings) keep the half they were opened from. */
+  const SUP_GROUPS = [
+    ['', ['dashboard']],
+    ['Respond', ['sos', 'incidents', 'dispatch-units', 'advisories']],
+    ['Resources', ['centers', 'relief', 'roadwork', 'hotlines']],
+    ['Reports', ['analytics', 'reporting', 'others-review']],
+    ['Support', ['guides', 'faqs']]
+  ];
+  /* the same icon as the Super Admin half for the pages and roles both show */
+  const SUP_ICON = { dashboard: 'home', analytics: 'chart', reporting: 'file', settings: 'settings' };
+  function supRail(st, V) {
+    const s = st.session || {};
+    const route = activeRoute(st.route);
+    if (UG_SUPERADMIN.sideFor(route) === 'admin') return UG_SUPERADMIN.rail(route, s);
+    const counts = navCounts(s, V);
+    const page = (id) => {
+      const n = V.nav.find((x) => x[0] === id);
+      const m = n || V.menu.find((x) => x[0] === id);
+      return { attrs: A('nav', attr({ route: id })), icon: SUP_ICON[id] ? UG_SUPERADMIN.icon(SUP_ICON[id], 20) : I(n ? NAV_ICON[id] || 'info' : m[2], 20),
+        label: id === 'reporting' ? TITLE.reporting : m[1],
+        on: route === id, count: counts[id] || 0, alert: id === 'sos' };
+    };
+    return UG_RAIL.html({
+      theme: 'admin', id: 'ug-console-nav', label: 'Operations sections',
+      brand: { attrs: A('nav', attr({ route: 'admin-home' })), label: 'Go to the Super Admin main screen', sub: s.name || 'Super Admin' },
+      switch: UG_SUPERADMIN.railSwitch('ops'),
+      groups: SUP_GROUPS.map((g) => ({ title: g[0], items: g[1].map(page) })),
+      tools: [page('settings')],
+      user: { initial: UG_RAIL.initial(s.name, 'S'), name: s.name || 'Super Admin', sub: 'Super Admin' },
+      signout: A('logout')
     });
   }
 
@@ -173,6 +206,7 @@ const UG_BRGY = (() => {
     const route = activeRoute(st.route);
     const unread = (U.DATA.notifications || []).filter((n) => n.unread).length;
     const live = typeof Repo !== 'undefined' && Repo.state && Repo.state.source === 'supabase';
+    const own = V.sup && UG_SAR.showing(st) === 'super';
     const title = TITLE[route] || ((V.nav.find((n) => n[0] === route) || [])[1]) || '';
     return '<header class="bg-top">' +
       /* phones: the brand (the sidebar carries it on wider screens) */
@@ -189,8 +223,11 @@ const UG_BRGY = (() => {
         '<span class="ug-nwrap"><button class="bg-ibtn' + (route === 'notifications' || st.notifPanel ? ' is-on' : '') + '"' + A('notif-panel') +
           ' aria-label="Notifications' + (unread ? ', ' + unread + ' unread' : '') + '" title="Notifications" aria-haspopup="dialog" aria-expanded="' + !!st.notifPanel + '">' + I('bell', 16) +
           (unread ? '<span class="bg-dot">' + (unread > 9 ? '9+' : unread) + '</span>' : '') + '</button>' + UG_SCREENS.notifPanel(st) + '</span>' +
+        /* phones, the Super Admin's own pages: the bell of their screen, same count and panel */
+        (own ? ((n, o) => '<button class="bg-ibtn sar-bell"' + A('sa-open-notif') + ' aria-haspopup="dialog" aria-label="Notifications' + (n ? ', ' + n + ' for the Super Admin' : '') + (o ? ', ' + o + ' other unread' : '') + '">' +
+          UG_SUPERADMIN.icon('bell', 18) + (n ? '<span class="bg-dot">' + (n > 9 ? '9+' : n) + '</span>' : o ? '<span class="sar-dot"></span>' : '') + '</button>')(UG_SUPERADMIN.feedCount(), UG_SUPERADMIN.otherUnread()) : '') +
         /* phones: the Menu drawer opens from the header (the bottom bar keeps five sections) */
-        '<button class="bg-ibtn bg-pm-open' + (st.bgMenu ? ' is-on' : '') + '"' + A('bg-pmenu') + ' aria-label="Menu" aria-haspopup="dialog" aria-controls="bg-pm" aria-expanded="' + !!st.bgMenu + '">' + I('menu', 18) + '</button>' +
+        '<button class="bg-ibtn bg-pm-open' + (st.bgMenu ? ' is-on' : '') + '"' + A('bg-pmenu') + ' aria-label="Menu" aria-haspopup="dialog" aria-controls="bg-pm" aria-expanded="' + !!st.bgMenu + '">' + (own ? UG_SUPERADMIN.icon('menu', 20) : I('menu', 18)) + '</button>' +
         /* the grid menu is gone: its pages, the profile and Sign out are in the sidebar (rail) */
       '</div>' +
     '</header>';
@@ -373,18 +410,35 @@ const UG_BRGY = (() => {
   /* SOS Log takes the fourth slot on phones (open SOS calls matter more to
      staff than shelters, which move into the Menu) */
   const PBAR = [['dashboard', 'Home', 'home'], ['incidents', 'Incidents', 'alert'], ['advisories', 'Advisories', 'megaphone'], ['sos', 'SOS Log', 'shieldx']];
+  /* the Super Admin's menu: each side under its own name, and the pages both
+     sides have (analytics, reports) named for their side.
+     [route, label, icon, , action, is it the current page] */
+  function supGroups(st) {
+    const home = st.route === 'admin-home', showing = UG_SAR.showing(st);
+    const view = (v, label, icon) => ['admin-home', label, icon, '', A('sa-open', attr({ view: v })), home && UG_SUPERADMIN.view() === v];
+    const rep = (v, route, label, icon) => [route, label, icon, '', A('sar-go', attr({ v: v, route: route })), st.route === route && showing === v];
+    return [
+      ['Super Admin', [view('overview', 'Overview', 'home'), view('accounts', 'Accounts', 'users'), view('activity', 'Activity', 'activity'),
+        rep('super', 'analytics', 'Super Admin Analytics', 'layers'), rep('super', 'reporting', 'Super Admin Documents', 'doc')]],
+      ['Operations', [['dashboard', 'Operations Home', 'grid'], ['incidents', 'Incidents', 'alert'], ['advisories', 'Advisories', 'megaphone'],
+        ['sos', 'SOS Log', 'shieldx'], ['dispatch-units', 'Dispatch Units', 'truck'], ['centers', 'Shelters', 'shelter'], ['relief', 'Relief', 'relief'],
+        ['roadwork', 'Road Work', 'road'], ['hotlines', 'Hotlines', 'phone'], ['others-review', 'Others Review', 'help'],
+        rep('ops', 'analytics', 'Operations Analytics', 'layers'), rep('ops', 'reporting', 'Operations Documents', 'doc')]],
+      ['Resources', [['map', 'Hazard Map', 'map'], ['guides', 'Preparedness Guides', 'guide'], ['faqs', 'FAQs', 'faq']]],
+      ['This device', [['offline', 'Offline Sync', 'download'], ['settings', 'Settings', 'settings']]]
+    ];
+  }
   function pmGroups(V) {
     const isB = !V.lgu;
     const keep = (it) => (!it[3] || (it[3] === 'lgu' ? V.lgu : isB));
-    return (V.sup ? [['Command', [['dashboard', 'Operations Home', 'home'], ['incidents', 'Incidents', 'alert'], ['advisories', 'Advisories', 'megaphone'],
-      ['sos', 'SOS Log', 'shieldx'], ['dispatch-units', 'Dispatch Units', 'truck']]]] : []).concat([
+    return [
       ['Operations', [['centers', 'Shelters', 'shelter'], ['relief', 'Relief', 'relief'], ['roadwork', 'Road Work', 'road'],
         ['hotlines', 'Hotlines', 'phone'], ['analytics', 'Analytics', 'layers'],
         ['reporting', 'Reports & Documents', 'doc']]],
       ['Resources', [['map', 'Hazard Map', 'map'], ['guides', 'Preparedness Guides', 'guide'], ['faqs', 'FAQs', 'faq']]],
       ['Administration', [['others-review', 'Others Review', 'help', 'lgu']]],
       ['This device', [['offline', 'Offline Sync', 'download'], ['settings', 'Settings', 'settings']]]
-    ]).map((g) => [g[0], g[1].filter(keep)]).filter((g) => g[1].length);
+    ].map((g) => [g[0], g[1].filter(keep)]).filter((g) => g[1].length);
   }
   function phoneNav(st, V) {
     const s = st.session || {};
@@ -399,20 +453,24 @@ const UG_BRGY = (() => {
       advisories: (U.DATA.advisories || []).filter((a) => a.severity === 'emergency' || a.severity === 'warning').length,
       sos: sosOpen()
     };
-    /* Super Admin: the same four sections as the Super Admin screen's bar
+    /* Super Admin: the same five sections as the Super Admin screen's bar
        (js/screens.superadmin.js), Operations lit while in the console; the
        console's own sections move into the Menu */
     if (V.sup) {
       const sosN = sosOpen();
+      const showing = UG_SAR.showing(st);
       const supSlot = (label, icon, act, on, n) =>
         '<button class="bg-pb' + (on ? ' is-on' : '') + '"' + act + (on ? ' aria-current="page"' : '') +
           ' aria-label="' + esc(label) + (n ? ', ' + n + ' open SOS' : '') + '">' +
-          '<span class="bg-pb-i">' + I(icon, on ? 20 : 22) + (n ? '<em>' + (n > 99 ? '99+' : n) + '</em>' : '') + '</span><b>' + esc(label) + '</b></button>';
+          '<span class="bg-pb-i">' + (icon === 'chart' ? UG_SUPERADMIN.icon('chart', on ? 20 : 22) : I(icon, on ? 20 : 22)) + (n ? '<em>' + (n > 99 ? '99+' : n) + '</em>' : '') + '</span><b>' + esc(label) + '</b></button>';
       return '<nav class="bg-pbar bg-pbar--sup" aria-label="Super Admin sections"><div class="bg-pbar-in">' +
           supSlot('Overview', 'home', A('sa-open', attr({ view: 'overview' })), false) +
           supSlot('Accounts', 'users', A('sa-open', attr({ view: 'accounts' })), false) +
           supSlot('Activity', 'activity', A('sa-open', attr({ view: 'activity' })), false) +
-          supSlot('Operations', 'grid', A('nav', attr({ route: 'dashboard' })), !shown, sosN) +
+          /* Reports is the Super Admin's own analytics and documents; Operations
+             is lit only on Operations pages */
+          supSlot('Reports', 'chart', A('sar-go', attr({ v: 'super', route: 'analytics' })), !shown && showing === 'super') +
+          supSlot('Operations', 'grid', A('nav', attr({ route: 'dashboard' })), !shown && (showing ? showing === 'ops' : UG_SUPERADMIN.sideFor(route) === 'ops'), sosN) +
         '</div></nav>' + drawerHtml(st, V, s, route, open, unread);
     }
     const bar = PBAR.concat([V.lgu ? ['dispatch-units', 'Units', 'truck'] : ['response-team', 'Team', 'shield']]);
@@ -436,10 +494,10 @@ const UG_BRGY = (() => {
       '<aside id="bg-pm" class="bg-pm' + (open ? ' is-open' : '') + '" role="dialog" aria-modal="true" aria-label="Menu"' + (open ? '' : ' inert') + '>' +
         '<div class="bg-pm-h"><span class="bg-pm-av">' + esc((s.name || (V.lgu ? 'L' : 'B')).trim().charAt(0).toUpperCase()) + '</span>' +
           '<div class="bg-pm-who"><b>' + esc(s.name || (V.lgu ? 'LDRRMO Officer' : 'Barangay Official')) + '</b>' +
-            '<small>' + (V.sup ? 'Super Admin · Operations' : V.lgu ? 'LDRRMO · Lingayen' : 'Barangay official' + (s.barangay ? ' · ' + esc(s.barangay) : '')) + '</small></div>' +
+            '<small>' + (V.sup ? 'Super Admin' : V.lgu ? 'LDRRMO · Lingayen' : 'Barangay official' + (s.barangay ? ' · ' + esc(s.barangay) : '')) + '</small></div>' +
           '<button class="bg-pm-x"' + A('bg-pmenu', attr({ v: '0' })) + ' aria-label="Close menu">' + I('x', 20) + '</button></div>' +
-        '<div class="bg-pm-list">' + pmGroups(V).map((g) => '<p class="bg-pm-g">' + esc(g[0]) + '</p><div class="bg-pm-card">' + g[1].map((it) =>
-          '<button class="bg-pm-i' + (route === it[0] ? ' is-on' : '') + '"' + A('nav', attr({ route: it[0] })) + (route === it[0] ? ' aria-current="page"' : '') + '>' +
+        '<div class="bg-pm-list">' + (V.sup ? supGroups(st) : pmGroups(V)).map((g) => '<p class="bg-pm-g">' + esc(g[0]) + '</p><div class="bg-pm-card">' + g[1].map((it) =>
+          ((on) => '<button class="bg-pm-i' + (on ? ' is-on' : '') + '"' + (it[4] || A('nav', attr({ route: it[0] }))) + (on ? ' aria-current="page"' : '') + '>')(it.length > 5 ? it[5] : route === it[0]) +
             I(it[2], 22) + '<span>' + esc(it[1]) + '</span>' +
             (it[0] === 'notifications' && unread ? '<em>' + unread + '</em>' : '') + '<i class="bg-pm-chev">' + I('chevron', 16) + '</i></button>').join('') + '</div>').join('') + '</div>' +
         (V.sup && st.route !== 'admin-home' ? '<div class="bg-pm-sup"><button' + A('nav', attr({ route: 'admin-home' })) + '>Back to Super Admin console</button></div>' : '') +
@@ -453,11 +511,12 @@ const UG_BRGY = (() => {
     const s = st.session || {};
     const V = variant(st);
     const body = st.route === 'dashboard' || st.route === 'home' ? home(st) : UG_SCREENS.desktopBody(st);
-    return '<div class="ug ug-frame ug-d ug-bg' + (V.lgu ? ' ug-cmd' : '') + (st.fixed ? ' ug-fixed' : '') + '"' +
+    return '<div class="ug ug-frame ug-d ug-bg' + (V.lgu ? ' ug-cmd' : '') + (V.sup && UG_SAR.showing(st) === 'super' ? ' is-sar' : '') + (st.fixed ? ' ug-fixed' : '') + '"' +
       (st.fixed ? ' style="width:' + st.w + 'px;height:' + st.h + 'px"' : '') + '>' +
       '<div class="bg-shell">' + rail(st, V) +
         '<div class="bg-main">' +
         topbar(st) +
+        (V.sup && typeof UG_SAR !== 'undefined' ? UG_SAR.tabs(st) : '') +
         (s.role === 'barangay_official' && !s.barangay_id
           ? U.note('nobrgy', s.id || 'x', 'alert', 'No barangay is assigned to your account yet', 'You cannot see any reports until one is set. Contact your LGU administrator.', { session: true }) : '') +
         '<div class="ug-d-body ug-scroll bg-body"><div class="bg-page">' +

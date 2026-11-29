@@ -2199,7 +2199,8 @@ html[data-portal="barangay"] .ug-note2 { background: #fff !important; }
   .ug-bg .bg-page > .ug-col.an { gap: 16px !important; }
   .ug-bg .bg-page > .ug-col.an > .ug-phead.ug-rowf.ug-between { flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: space-between !important; }
   .ug-bg .bg-page > .ug-col.an > .ug-phead.ug-rowf.ug-between > div:first-child { flex: 1; min-width: 0; }
-  .ug-bg .bg-page > .ug-col.an > .ug-phead.ug-rowf.ug-between > div:last-child { flex: none; }
+  /* visible: the row scrolls sideways on other pages, which cut the Export menu off */
+  .ug-bg .bg-page > .ug-col.an > .ug-phead.ug-rowf.ug-between > div:last-child { flex: none; overflow: visible !important; }
   .ug-bg .bg-page :is(.an, .rp) .an-xdd { display: block !important; position: relative; }
   .ug-bg .bg-page :is(.an, .rp) .an-xbtn { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 999px;
     background: #EEF1F5 !important; color: var(--bg-ink) !important; cursor: pointer; }
