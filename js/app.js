@@ -3178,7 +3178,7 @@
             ? '<button class="ug-btn ug-btn--ghost" data-act="edit-hotline" data-id="' + UG_UTIL.esc(h.id) + '">' + UG.icon('settings', 13) + 'Edit</button>' +
               '<button class="ug-btn ug-btn--danger" data-act="delete-hotline" data-id="' + UG_UTIL.esc(h.id) + '">' + UG.icon('x', 13) + 'Delete</button>'
             : canRequest
-              ? '<button class="ug-btn ug-btn--signal" data-act="request-hotline-edit" data-id="' + UG_UTIL.esc(h.id) + '">' + UG.icon('edit', 13) + 'Request Change</button>'
+              ? '<button class="ug-btn ug-btn--signal" data-act="request-hotline-edit" data-id="' + UG_UTIL.esc(h.id) + '">' + UG.icon('doc', 13) + 'Request Change</button>'
               : '')
       });
     },
@@ -3468,7 +3468,7 @@
           const title = t[titleKey] || t.title_en || t.title_fil || t.label;
           const body = t[bodyKey] || t.body_en || t.body_fil || '';
           const cat2 = UG_SETTINGS.CATEGORY[t.category] || { color: 'var(--ug-signal)', icon: 'megaphone' };
-          return '<button class="ug-row ug-tpl-pick" style="cursor:pointer;text-align:left;width:100%;background:none;border:0;color:inherit"' + A('adv-apply-template', attr({ id: t.id })) + '>' +
+          return '<button class="ug-row ug-tpl-pick" style="cursor:pointer;text-align:left;width:100%;background:none;border:0;color:inherit" data-act="adv-apply-template" data-id="' + UG_UTIL.esc(t.id) + '">' +
             '<span class="r-dot" style="background:' + cat2.color + '"></span>' +
             '<div class="r-main"><div class="r-t" style="font-size:13px">' + UG_UTIL.esc(title) + '</div>' +
             '<div class="r-m ug-clamp2" style="font-size:11px;line-height:1.45">' + UG_UTIL.esc(body) + '</div></div>' +
@@ -5316,10 +5316,6 @@
     'alarm-toggle': () => {
       /* the alarm is always on; kept only so an old button cannot break */
       return;
-      const on = UG_ALARM.muted();
-      UG_ALARM.setMuted(!on);
-      toast(on ? 'Alarm sound on' : 'Alarm sound off', 'info');
-      render();
     },
     'alarm-test': () => {
       const ra = UG_ALARM.roleAlarms(S.session && S.session.role, S.session && S.session.superAdmin);
@@ -6485,10 +6481,12 @@
 
   document.addEventListener('ug:realtime', (e) => {
     const d = e.detail || {};
-    if (d.table === 'report_dispatches' && d.row && S.session && S.session.role === 'citizen' &&
-        S.route === 'report-detail' && (UG.DATA.incidents || []).some((i) => i.uuid === d.row.report_id &&
-          (S.openId === i.id || S.openId === i.uuid))) {
-      Repo.loadDispatches(d.row.report_id).catch(() => {});
+    if ((d.table === 'report_dispatches' || d.table === 'dispatch_track_points') && S.session &&
+        (S.route === 'report-detail' || S.route === 'incident') && S.openId) {
+      const openInc = (UG.DATA.incidents || []).find((i) => S.openId === i.id || S.openId === i.uuid);
+      if (openInc && openInc.uuid && (d.table === 'dispatch_track_points' || !d.row || d.row.report_id === openInc.uuid)) {
+        Repo.loadDispatches(openInc.uuid).catch(() => {});
+      }
     }
     if (d.type === 'INSERT') instantAlarm(d.table, d.row);
     if (d.table === 'sos_log' && d.type === 'INSERT' && S.session && d.row && d.row.requires_staff_receipt &&

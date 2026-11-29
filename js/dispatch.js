@@ -375,14 +375,22 @@ const UG_DISPATCH = (function () {
           (payload) => { ringForInsert(payload && payload.new); })
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'report_dispatches', filter: 'unit_id=eq.' + unit.id },
           ({ new: row }) => {
+            if (!row) return;
             if (row.dispatch_status !== 'sent') incoming.delete(row.id);
             const local = (state.data.dispatches || []).find((d) => d.id === row.id);
-            if (local && local.dispatch_status !== row.dispatch_status) {
+            if (!local) {
+              if (row.dispatch_status === 'sent') ringForInsert(row);
+              else scheduleUnitRefresh();
+              return;
+            }
+            if (local.dispatch_status !== row.dispatch_status) {
               local.dispatch_status = row.dispatch_status;
               syncDispatchAlarm();
               syncTracking();
               app().render();
               loadAll({ silent: true });
+            } else {
+              scheduleUnitRefresh();
             }
           })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'dispatch_equipment' },
@@ -390,7 +398,14 @@ const UG_DISPATCH = (function () {
             if (row?.owner_unit_id === unit.id || state.data.equipment.some(item => item.id === old?.id)) scheduleUnitRefresh();
           })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'equipment_checks' }, scheduleUnitRefresh)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'dispatch_equipment_use' }, scheduleUnitRefresh);
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'dispatch_equipment_use' }, scheduleUnitRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'dispatch_help_requests' }, scheduleUnitRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'unit_requests' }, scheduleUnitRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'dispatch_units', filter: 'id=eq.' + unit.id }, scheduleUnitRefresh)
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'reports' }, scheduleUnitRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, scheduleUnitRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'emergency_hotlines' }, scheduleUnitRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: 'dispatch_unit_id=eq.' + unit.id }, scheduleUnitRefresh);
       if (unit.unit_type === 'PNP') channel.on('postgres_changes', {
         event: '*', schema: 'public', table: 'relief_distributions'
       }, scheduleUnitRefresh);
@@ -2712,7 +2727,7 @@ const UG_DISPATCH = (function () {
    */
 
   function catalogList() {
-    return (window.UG_DATA && UG_DATA.equipmentCatalog) ||
+    return (window.UG_DATA && window.UG_DATA.equipmentCatalog) ||
            (typeof UG !== 'undefined' && UG.DATA && UG.DATA.equipmentCatalog) || [];
   }
 

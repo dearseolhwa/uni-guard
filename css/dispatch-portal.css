@@ -952,3 +952,11 @@
 /* open rail: no rounded bottom corner (the panel runs square to the bottom
    edge, as when closed); the top-right curve stays */
 .dp-rail:not(.is-shut):is(:hover, :focus-within, .is-pinned) > .dp-nav { border-bottom-right-radius: 0 !important; }
+@media (max-height: 860px) and (min-width: 768px) {
+  .dp-logo { height: 74px; }
+  .dp-nav { padding-top: 16px; padding-bottom: 14px; gap: 4px; }
+  .dp-meRow { margin-bottom: 8px; }
+  .dp-me { width: 42px; height: 42px; font-size: 16px; }
+  .dp-nav > button { height: 42px; }
+  .dp-nav > .dp-tool, .dp-nav > .dp-out { height: 40px; }
+}

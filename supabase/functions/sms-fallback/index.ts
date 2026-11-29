@@ -87,7 +87,7 @@ Deno.serve(async (req: Request) => {
   let wouldSend = 0, queued = 0, failed = 0;
   while (true) {
     let query = admin.from('profiles').select('id, phone').not('phone', 'is', null)
-      .eq('disabled', false).order('id').limit(pageSize);
+      .eq('disabled', false).is('removed_at', null).order('id').limit(pageSize);
     if (afterId) query = query.gt('id', afterId);
     if (barangayIds.length) query = query.in('barangay_id', barangayIds);
     else if (unitId) query = query.eq('dispatch_unit_id', unitId).eq('role', 'dispatch_team');

@@ -881,7 +881,7 @@ span.ug-star{cursor:default;font-size:20px}
 /* a count chip that only shows a number is not a button: no hand cursor */
 span.ug-chip, div.ug-chip { cursor: default; }
 /* road work posts open their details */
-.rwk-row { width: 100%; padding: 8px; margin: -8px; width: calc(100% + 16px); border: 0; border-radius: 12px; background: none; cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.rwk-row { padding: 8px; margin: 0 -8px; width: calc(100% + 16px); border: 0; border-radius: 12px; background: none; cursor: pointer; font: inherit; color: inherit; text-align: left; }
 .rwk-row:hover { background: var(--ug-surface-2, #F7F7F8); }
 
 /* ===================================================== response tracking map

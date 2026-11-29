@@ -449,7 +449,7 @@ const UG_SOS = (function () {
           '<div class="sd-teams" data-sos-teams>' + teamsHtml(sent.map((d) => d.team)) + '</div>' +
           (sent.length ? '' : '<small class="sd-fine" data-sos-teams-note>Open the linked report to view or assign response teams.</small>') +
         '</div></div>'
-      : '<div class="sd-box is-warn"><span class="sd-box-i">' + I('warning', 15) + '</span><div>' +
+      : '<div class="sd-box is-warn"><span class="sd-box-i">' + I('alert', 15) + '</span><div>' +
           '<b>No team has been sent</b>' +
           '<p>' + (hasFix
             ? 'The SOS could not be turned into a report automatically (for example, it was sent from outside Lingayen). Call the sender and send a team from the Incident Queue.'

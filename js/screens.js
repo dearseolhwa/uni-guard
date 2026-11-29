@@ -148,12 +148,12 @@ const UG = (() => {
       { id:'EC-05', name:'Pangasinan National High School',       brgy:'Poblacion',         status:'open',   occ:210, cap:400, note:'Pet-friendly area available', lat:16.031292, lng:120.230322, facilities:['Classrooms','Pet-friendly area','Cots','Generator'], contact_person:'School DRRM Coordinator', contact_phone:'(075) 632-2344' },
     ],
     hotlines: [
-      { agency:'Lingayen LDRRMO',           number:'(075) 632-2222',   scope:UG_GEO.PLACE.areaAll,  type:'emergency' },
-      { agency:'Bureau of Fire Protection', number:'(075) 632-2333',   scope:'Fire and rescue',    type:'emergency' },
-      { agency:'PNP Lingayen',              number:'0998-598-5391',    scope:'Police assistance',  type:'emergency' },
-      { agency:'Philippine Coast Guard',    number:'(075) 542-6377',   scope:'Coastal rescue',     type:'emergency' },
-      { agency:'Philippine Red Cross Pangasinan Chapter', number:'(075) 522-2133', scope:'Medical and relief', type:'medical' },
-      { agency:'Poblacion Barangay Desk',   number:'0917-408-2210',    scope:'Barangay hotline',  type:'barangay' },
+      { id:'hl-1', agency:'Lingayen LDRRMO',           number:'(075) 632-2222',   scope:UG_GEO.PLACE.areaAll,  type:'emergency' },
+      { id:'hl-2', agency:'Bureau of Fire Protection', number:'(075) 632-2333',   scope:'Fire and rescue',    type:'emergency' },
+      { id:'hl-3', agency:'PNP Lingayen',              number:'0998-598-5391',    scope:'Police assistance',  type:'emergency' },
+      { id:'hl-4', agency:'Philippine Coast Guard',    number:'(075) 542-6377',   scope:'Coastal rescue',     type:'emergency' },
+      { id:'hl-5', agency:'Philippine Red Cross Pangasinan Chapter', number:'(075) 522-2133', scope:'Medical and relief', type:'medical' },
+      { id:'hl-6', agency:'Poblacion Barangay Desk',   number:'0917-408-2210',    scope:'Barangay hotline',  type:'barangay' },
     ],
     notifications: [
       { title:'Emergency: Flood Warning',          body:'Pangapisan North and Pangapisan Sur residents: prepare to move to higher ground.', time:'12m ago', tone:'emergency', icon:'alert', unread:true },

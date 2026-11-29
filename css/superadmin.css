@@ -27,6 +27,8 @@ body:has(.ug-sa) { background: #E4E6EE !important; }
 .ug-sa *, .ug-sa *::before, .ug-sa *::after { box-sizing: border-box; }
 .ug-sa button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: inherit; }
 .ug-sa button:disabled { cursor: not-allowed; }
+.ug-sa .ug-note2 .n2-go { padding: 0 14px; border: 1px solid rgba(138,90,0,.22); background: rgba(255,255,255,.85); color: #8A5A00; font-size: 12px; font-weight: 600; }
+.ug-sa .ug-note2 .n2-go:hover { background: #fff; }
 .ug-sa h1, .ug-sa h2, .ug-sa h3, .ug-sa p, .ug-sa ul { margin: 0; padding: 0; }
 .ug-sa ul { list-style: none; }
 .ug-sa svg { max-width: none; }

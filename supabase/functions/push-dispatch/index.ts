@@ -55,12 +55,12 @@ Deno.serve(async (req: Request) => {
   if (userErr || !userData?.user) return json({ error: 'Not signed in' }, 401);
 
   const { data: profile } = await asCaller
-    .from('profiles').select('role, barangay_id, dispatch_unit_id, disabled').eq('id', userData.user.id).maybeSingle();
+    .from('profiles').select('role, barangay_id, dispatch_unit_id, disabled, removed_at').eq('id', userData.user.id).maybeSingle();
 
   if (!profile) return json({ error: 'Profile not found' }, 403);
   // only LGU / LDRRMC (Super Admin included) and barangay officials send
   // alerts; residents and dispatch teams never can
-  if (profile.disabled) return json({ error: 'This account is disabled' }, 403);
+  if (profile.disabled || profile.removed_at) return json({ error: 'This account is disabled' }, 403);
   if (profile.role !== 'lgu_ldrrmc' && profile.role !== 'barangay_official') {
     return json({ error: 'Only LGU / LDRRMC and barangay officials can send alerts' }, 403);
   }
@@ -114,8 +114,8 @@ Deno.serve(async (req: Request) => {
   let sent = 0, failed = 0, removed = 0;
   while (true) {
     let query = admin.from('push_subscriptions')
-      .select('id, endpoint, p256dh, auth, profiles!inner(disabled, barangay_id, dispatch_unit_id, role)')
-      .eq('profiles.disabled', false).order('id').limit(pageSize);
+      .select('id, endpoint, p256dh, auth, profiles!inner(disabled, removed_at, barangay_id, dispatch_unit_id, role)')
+      .eq('profiles.disabled', false).is('profiles.removed_at', null).order('id').limit(pageSize);
     if (afterId) query = query.gt('id', afterId);
     if (barangayIds.length) query = query.in('profiles.barangay_id', barangayIds);
     else if (unitId) query = query.eq('profiles.dispatch_unit_id', unitId).eq('profiles.role', 'dispatch_team');

@@ -1458,6 +1458,30 @@ const UG_SUPERADMIN = (function () {
       if (st.edit && !st.saving && t.matches && t.matches('[data-sa-overlay]')) set({ edit: null, editNote: '' });
     });
     window.addEventListener('resize', syncBand);
+    /* Live Realtime sync for Super Admin Overview, Accounts and Activity Log:
+       refreshes automatically when profiles, audit_log, change_requests,
+       dispatch units/requests, reports, SOS or shelters change, without
+       interrupting an open account editor or active typing. */
+    let rtTimer = null;
+    const SA_RT_TABLES = new Set([
+      'profiles', 'audit_log', 'change_requests', 'dispatch_units',
+      'unit_requests', 'dispatch_help_requests', 'reports', 'sos_log', 'evacuation_centers'
+    ]);
+    document.addEventListener('ug:realtime', (ev) => {
+      const tbl = ev.detail && ev.detail.table;
+      if (!SA_RT_TABLES.has(tbl)) return;
+      const s = S();
+      if (!handles(s)) return;
+      if (st.edit || st.saving || document.querySelector('.ug-modal')) return;
+      const ae = document.activeElement;
+      if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+      clearTimeout(rtTimer);
+      rtTimer = setTimeout(() => {
+        rtTimer = null;
+        if (!handles(S()) || st.edit || st.saving) return;
+        load();
+      }, 600);
+    });
   }
 
   function reset() {

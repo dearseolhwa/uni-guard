@@ -81,12 +81,12 @@ Deno.serve(async (req: Request) => {
   if (userErr || !userData?.user) return json({ error: 'Not signed in' }, 401);
 
   const { data: profile } = await asCaller
-    .from('profiles').select('id, role, barangay_id, dispatch_unit_id, unit_role, is_super_admin, disabled').eq('id', userData.user.id).maybeSingle();
+    .from('profiles').select('id, role, barangay_id, dispatch_unit_id, unit_role, is_super_admin, disabled, removed_at').eq('id', userData.user.id).maybeSingle();
 
   if (!profile) {
     return json({ error: 'Your account could not be loaded' }, 403);
   }
-  if (profile.disabled) return json({ error: 'This account is disabled' }, 403);
+  if (profile.disabled || profile.removed_at) return json({ error: 'This account is disabled' }, 403);
 
   // The one check every account-management action below relies on.
   const isSuper = profile.role === 'lgu_ldrrmc' && profile.is_super_admin === true;
@@ -254,7 +254,7 @@ Deno.serve(async (req: Request) => {
         if (wasSuper && !wantSuper) {
           if (userId === profile.id) return json({ error: 'You cannot remove your own Super Admin access. Ask another Super Admin to do it.' }, 400);
           const { count } = await admin.from('profiles').select('id', { count: 'exact', head: true })
-            .eq('role', 'lgu_ldrrmc').eq('is_super_admin', true).eq('disabled', false);
+            .eq('role', 'lgu_ldrrmc').eq('is_super_admin', true).eq('disabled', false).is('removed_at', null);
           if ((count ?? 0) <= 1) return json({ error: 'This is the last Super Admin. Grant Super Admin to another account first.' }, 400);
         }
         const barangayPatch: Record<string, unknown> = {};

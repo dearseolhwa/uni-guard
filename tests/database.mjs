@@ -47,18 +47,21 @@ try {
     if (version === '031') {
       await db.exec("insert into public.road_status(road_name,status) values ('Fixture Road','caution')");
     }
-    if (version === '081') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 081 through 092.');
-    if (version === '082') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 082 through 092.');
-    if (version === '083') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 083 through 092.');
-    if (version === '084') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 084 through 092.');
-    if (version === '085') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 085 through 092.');
-    if (version === '086') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 086 through 092.');
-    if (version === '087') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 087 through 092.');
-    if (version === '088') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 088 through 092.');
-    if (version === '089') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 089 through 092.');
-    if (version === '090') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 090 through 092.');
-    if (version === '091') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 091 through 092.');
-    if (version === '092') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 092.');
+    if (version === '081') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 081 through 095.');
+    if (version === '082') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 082 through 095.');
+    if (version === '083') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 083 through 095.');
+    if (version === '084') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 084 through 095.');
+    if (version === '085') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 085 through 095.');
+    if (version === '086') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 086 through 095.');
+    if (version === '087') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 087 through 095.');
+    if (version === '088') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 088 through 095.');
+    if (version === '089') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 089 through 095.');
+    if (version === '090') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 090 through 095.');
+    if (version === '091') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 091 through 095.');
+    if (version === '092') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 092 through 095.');
+    if (version === '093') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 093 through 095.');
+    if (version === '094') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 094 through 095.');
+    if (version === '095') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 095.');
     try { await db.exec(await readMigration(file)); }
     catch (error) { throw Error(file + ': ' + error.message, { cause: error }); }
     if (version === '010') {
@@ -104,13 +107,16 @@ try {
   await db.exec(await readMigration('090_dispatch_track_points.sql'));
   await db.exec(await readMigration('091_sos_location_fallback.sql'));
   await db.exec(await readMigration('092_super_admin_sos_read_only.sql'));
+  await db.exec(await readMigration('093_lgu_hotline_management.sql'));
+  await db.exec(await readMigration('094_realtime_hotlines.sql'));
+  await db.exec(await readMigration('095_realtime_full_sync.sql'));
   console.log('PASS Fresh migration chain, legacy hazard and road records, staged help requests and escalation replay.');
   const checkerResults = await db.exec(checkerSql);
   const milestones = checkerResults.find((result) => result.rows?.some((row) => row.migration === '076_super_admin_notifications.sql'))?.rows || [];
   assert.ok(milestones.length > 0);
   assert.deepEqual(milestones.filter((row) => row.status !== 'INSTALLED'), []);
   assert.equal(recommendation(checkerResults),
-    'CURRENT: schema features through 092 are installed.');
+    'CURRENT: schema features through 095 are installed.');
   await db.transaction(async tx => {
     await tx.exec('grant update on public.relief_inventory to authenticated');
     assert.equal(recommendation(await tx.exec(checkerSql)),

@@ -755,12 +755,16 @@ const Repo = (function () {
      corroboration) collapses into one background load. The app can hold a
      refresh back while someone is typing (setRefreshGate); the held refresh
      runs on the next poll, focus change or visibility change. */
-  const EQUIPMENT_WATCHED = ['dispatch_equipment', 'equipment_checks', 'dispatch_equipment_use'];
+  const EQUIPMENT_WATCHED = ['dispatch_equipment', 'equipment_checks', 'dispatch_equipment_use',
+    'dispatch_units', 'unit_requests', 'dispatch_help_requests'];
+  const STAFF_WATCHED = ['damage_assessments', 'situation_reports', 'profiles'];
+  const SUPER_WATCHED = ['audit_log'];
   let directoryPending = false;
   const WATCHED = ['reports', 'report_corroborations', 'report_assignments', 'advisories', 'notifications',
     'evacuation_centers', 'relief_distributions', 'relief_inventory', 'relief_distribution_log', 'authorized_beneficiaries', 'preparedness_guides', 'faqs',
     'road_work_posts', 'road_status', 'sos_log', 'sos_staff_receipts', 'barangay_dispatch_requests', 'change_requests', 'report_dispatches', 'report_ratings',
-    /* hotline edits by the Super Admin reach every portal live (published in 001) */
+    'alert_acknowledgments', 'dispatch_track_points',
+    /* hotline edits by LGU staff / Super Admin reach every portal live (published in 094) */
     'emergency_hotlines'];
   let refreshTimer = null;
   let refreshPending = false;
@@ -807,7 +811,11 @@ const Repo = (function () {
     subscribed = true;
     startPoll();
     WATCHED.forEach(join);
-    if (['lgu_ldrrmc', 'barangay_official'].includes(Auth.state.session?.role)) EQUIPMENT_WATCHED.forEach(join);
+    if (['lgu_ldrrmc', 'barangay_official'].includes(Auth.state.session?.role)) {
+      EQUIPMENT_WATCHED.forEach(join);
+      STAFF_WATCHED.forEach(join);
+    }
+    if (Auth.state.session?.superAdmin) SUPER_WATCHED.forEach(join);
   }
 
   function join(t) {
@@ -1232,7 +1240,17 @@ const Repo = (function () {
 
   async function updateHotline(id, patch) {
     const c = client();
-    if (!c) { const h = (UG.DATA.hotlines || []).find((x) => x.uuid === id || x.id === id); if (h) Object.assign(h, patch); emit(); return h; }
+    if (!c) {
+      const h = (UG.DATA.hotlines || []).find((x) => x.uuid === id || x.id === id);
+      if (h) {
+        if (patch.agency_name !== undefined) h.agency = patch.agency_name;
+        if (patch.contact_number !== undefined) h.number = patch.contact_number;
+        if (patch.scope !== undefined) h.scope = patch.scope;
+        if (patch.active !== undefined) h.active = patch.active;
+      }
+      emit();
+      return h;
+    }
     const { data, error } = await c.from('emergency_hotlines').update(patch).eq('id', id).select('*').single();
     if (error) fail(error);
     await loadAll();

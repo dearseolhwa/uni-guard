@@ -2664,3 +2664,11 @@ html[data-portal="resident"] .ug-map .ug-map-warn { background: rgba(255,255,255
           mask-image: linear-gradient(to bottom, transparent 0, #000 20px, #000 calc(100% - 24px), transparent 100%);
   scroll-padding-top: 20px; padding-top: 20px;
 }
+@media (max-height: 840px) and (min-width: 1280px) {
+  .ug-rw-side .rw-brand { padding-top: 14px; }
+  .ug-rw-side .rw-fold { margin-top: 8px; }
+  .ug-rw-side .rw-nav { padding-top: 10px; padding-bottom: 12px; gap: 2px; -webkit-mask-image: none; mask-image: none; }
+  .ug-rw-side .rw-nav-i { min-height: 38px; padding: 8px 14px; font-size: 14px; }
+  .ug-rw-side .rw-nav-sep { margin: 6px 14px; }
+  .ug-rw-side .rw-acct { margin-bottom: 12px; }
+}

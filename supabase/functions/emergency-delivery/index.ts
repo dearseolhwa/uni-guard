@@ -54,7 +54,7 @@ Deno.serve(async (request) => {
       if (!sos || sos.status === 'resolved') return { outcome: 'cancelled', reason: 'SOS closed' };
       const inBarangay = sos.barangay_id ? profile.barangay_id === sos.barangay_id :
         !!sos.barangay && profile.barangay === sos.barangay;
-      if (profile.role !== 'lgu_ldrrmc' && !(profile.role === 'barangay_official' && inBarangay)) {
+      if (!(profile.role === 'lgu_ldrrmc' && !profile.is_super_admin) && !(profile.role === 'barangay_official' && inBarangay)) {
         return { outcome: 'cancelled', reason: 'Recipient changed roles or coverage' };
       }
       const { data: receipt, error: receiptError } = await admin.from('sos_staff_receipts')

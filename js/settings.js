@@ -862,7 +862,7 @@ const UG_SETTINGS = (function () {
     getSystemConfig, patchSystemConfig, saveSystemConfig,
     DEFAULT_USER_PREFS, DEFAULT_SYSTEM_CONFIG,
     /* role-aware tabs */
-    tabsForRole, firstTabForRole, refreshPushState, alertsStatus,
+    tabsForRole, firstTabForRole, refreshPushState,
     loadTemplates, saveTemplates, ensureTemplates, templatesByCategory, templateById, fillTemplate,
     DEFAULT_TEMPLATES, CATEGORY, categoryList,
     SETTINGS_TABS, ALL_TABS

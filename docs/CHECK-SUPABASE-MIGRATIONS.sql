@@ -229,7 +229,22 @@ with checks(sort_order, migration, installed, evidence) as (
     (92, '092_super_admin_sos_read_only.sql',
       exists (select 1 from pg_proc where oid = to_regprocedure('public.update_sos_status(uuid,text)')
               and position('Super Admin follows them' in prosrc) > 0),
-      'Duty officers answer SOS; the Super Admin follows them')
+      'Duty officers answer SOS; the Super Admin follows them'),
+    (93, '093_lgu_hotline_management.sql',
+      exists (select 1 from pg_policies where schemaname='public' and tablename='emergency_hotlines'
+              and policyname='hotlines_write' and qual like '%is_lgu%'),
+      'LGU staff manage the official hotline directory directly'),
+    (94, '094_realtime_hotlines.sql',
+      exists (select 1 from pg_publication_tables where pubname='supabase_realtime'
+              and schemaname='public' and tablename='emergency_hotlines'),
+      'Official hotlines published to Realtime for live sync across portals'),
+    (95, '095_realtime_full_sync.sql',
+      (select count(*)=8 from pg_publication_tables where pubname='supabase_realtime'
+       and schemaname='public' and tablename in (
+         'dispatch_units','unit_requests','dispatch_help_requests',
+         'damage_assessments','situation_reports','audit_log','profiles','alert_acknowledgments'
+       )),
+      'Dispatch units, requests, assessments, situation reports, audit, profiles and alert receipts published to Realtime')
 )
 select migration,
        case when installed then 'INSTALLED' else 'MISSING' end as status,
@@ -333,39 +348,51 @@ with current_state as (
     to_regprocedure('public.update_sos_location(uuid,double precision,double precision,double precision,text)') is not null and
       to_regprocedure('public.set_my_home(text,text,double precision,double precision)') is not null as has_091,
     exists (select 1 from pg_proc where oid = to_regprocedure('public.update_sos_status(uuid,text)')
-            and position('Super Admin follows them' in prosrc) > 0) as has_092
+            and position('Super Admin follows them' in prosrc) > 0) as has_092,
+    exists (select 1 from pg_policies where schemaname='public' and tablename='emergency_hotlines'
+            and policyname='hotlines_write' and qual like '%is_lgu%') as has_093,
+    exists (select 1 from pg_publication_tables where pubname='supabase_realtime'
+            and schemaname='public' and tablename='emergency_hotlines') as has_094,
+    (select count(*)=8 from pg_publication_tables where pubname='supabase_realtime'
+     and schemaname='public' and tablename in (
+       'dispatch_units','unit_requests','dispatch_help_requests',
+       'damage_assessments','situation_reports','audit_log','profiles','alert_acknowledgments'
+     )) as has_095
 )
 select case
   when has_067 and not has_relief_foundation then 'STOP: relief security or publication evidence is missing. Review the listed relief milestones.'
   when not has_067 then 'STOP: the database is behind 067 or has gaps. Share the full results before applying the update.'
   when not has_045 then 'STOP: the Super Admin improvements from 045 are missing. Review the full milestone results.'
-  when not has_068 then 'NEXT: apply 068, then continue in filename order through 092.'
-  when not has_069 then 'NEXT: apply 069, then continue in filename order through 092.'
-  when not has_070 then 'NEXT: apply 070, then continue in filename order through 092.'
-  when not has_071 then 'NEXT: apply 071, then continue in filename order through 092.'
-  when not has_072 then 'NEXT: apply 072, then continue in filename order through 092.'
-  when not has_073 then 'NEXT: apply 073, then continue in filename order through 092.'
-  when not has_074 then 'NEXT: apply 074, then 075 through 092.'
+  when not has_068 then 'NEXT: apply 068, then continue in filename order through 095.'
+  when not has_069 then 'NEXT: apply 069, then continue in filename order through 095.'
+  when not has_070 then 'NEXT: apply 070, then continue in filename order through 095.'
+  when not has_071 then 'NEXT: apply 071, then continue in filename order through 095.'
+  when not has_072 then 'NEXT: apply 072, then continue in filename order through 095.'
+  when not has_073 then 'NEXT: apply 073, then continue in filename order through 095.'
+  when not has_074 then 'NEXT: apply 074, then 075 through 095.'
   when not has_074_protection then 'STOP: stock write permissions or Realtime publication are incomplete. Review migration 074.'
-  when not has_075 then 'READY: apply 075 through 092.'
-  when not has_076 then 'READY: apply 076 through 092.'
-  when not has_077 then 'READY: apply 077 through 092.'
-  when not has_078 then 'READY: apply 078 through 092.'
-  when not has_079 then 'READY: apply 079 through 092.'
-  when not has_080 then 'READY: apply 080 through 092.'
-  when not has_081 then 'READY: apply 081 through 092.'
-  when not has_082 then 'READY: apply 082 through 092.'
-  when not has_083 then 'READY: apply 083 through 092.'
-  when not has_084 then 'READY: apply 084 through 092.'
-  when not has_085 then 'READY: apply 085 through 092.'
-  when not has_086 then 'READY: apply 086 through 092.'
-  when not has_087 then 'READY: apply 087 through 092.'
-  when not has_088 then 'READY: apply 088 through 092.'
-  when not has_089 then 'READY: apply 089 through 092.'
-  when not has_090 then 'READY: apply 090 through 092.'
-  when not has_091 then 'READY: apply 091 through 092.'
-  when not has_092 then 'READY: apply 092.'
-  else 'CURRENT: schema features through 092 are installed.'
+  when not has_075 then 'READY: apply 075 through 095.'
+  when not has_076 then 'READY: apply 076 through 095.'
+  when not has_077 then 'READY: apply 077 through 095.'
+  when not has_078 then 'READY: apply 078 through 095.'
+  when not has_079 then 'READY: apply 079 through 095.'
+  when not has_080 then 'READY: apply 080 through 095.'
+  when not has_081 then 'READY: apply 081 through 095.'
+  when not has_082 then 'READY: apply 082 through 095.'
+  when not has_083 then 'READY: apply 083 through 095.'
+  when not has_084 then 'READY: apply 084 through 095.'
+  when not has_085 then 'READY: apply 085 through 095.'
+  when not has_086 then 'READY: apply 086 through 095.'
+  when not has_087 then 'READY: apply 087 through 095.'
+  when not has_088 then 'READY: apply 088 through 095.'
+  when not has_089 then 'READY: apply 089 through 095.'
+  when not has_090 then 'READY: apply 090 through 095.'
+  when not has_091 then 'READY: apply 091 through 095.'
+  when not has_092 then 'READY: apply 092 through 095.'
+  when not has_093 then 'READY: apply 093 through 095.'
+  when not has_094 then 'READY: apply 094 through 095.'
+  when not has_095 then 'READY: apply 095.'
+  else 'CURRENT: schema features through 095 are installed.'
 end as recommendation
 from current_state;
 
