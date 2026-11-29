@@ -1244,13 +1244,21 @@
       maybeFlipCombo(combo, panel);
       comboJustOpened = Date.now();
       const search = combo.querySelector('.ug-combo-search');
+      const isTouch = (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+        (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth <= 900);
+      if (isTouch && document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) {
+        try { document.activeElement.blur(); } catch (e) { }
+      }
       if (search) {
         search.value = '';
         filterBarangayCombo(combo, '');
-        /* preventScroll stops the browser from scrolling the page to bring
-           the focused input into view, which would otherwise trip the
-           scroll-close handler and immediately close the dropdown. */
-        try { search.focus({ preventScroll: true }); } catch (e) { search.focus(); }
+        /* On desktop, focus the search box immediately for keyboard filtering.
+           On mobile/touch devices, leave it unfocused so tapping Barangay lets
+           the user scroll and pick without popping up the on-screen keyboard
+           (tapping the search input itself still opens the keyboard normally). */
+        if (!isTouch) {
+          try { search.focus({ preventScroll: true }); } catch (e) { search.focus(); }
+        }
       }
       /* Highlight the already-selected option (if any) so the next ArrowDown
          starts from there. Falls back to the first visible option. */
