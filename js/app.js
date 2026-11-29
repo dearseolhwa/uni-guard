@@ -6418,8 +6418,8 @@
     keys.forEach((k) => alarmSeen.add(k));
 
     /* duty officers ring for an SOS they still owe a receipt for; the Super
-       Admin, who follows SOS but does not answer them (092), once per new SOS */
-    const sos = role !== 'citizen' && (sup ? newSos.some((row) => row.status === 'sent') : newSos.some((row) => row.needs_receipt));
+       Admin monitors SOS silently in the SOS Log / Overview (092, 096) */
+    const sos = role !== 'citizen' && !sup && newSos.some((row) => row.needs_receipt);
     const needsDispatch = newN.some((n) => NEEDS_DISPATCH.test(n.title));
     let kind = null;
     if (role === 'citizen') {
@@ -6432,7 +6432,7 @@
       kind = sos ? 'sos' : newInc.length ? newInc[0].hazard : team ? 'dispatch' : null;
     } else if (sup) {
       const emergency = newInc.filter((i) => i.sev === 'emergency');
-      kind = sos ? 'sos' : emergency.length ? emergency[0].hazard : needsDispatch ? 'attention' : newCr.length ? 'admin' : null;
+      kind = emergency.length ? emergency[0].hazard : needsDispatch ? 'attention' : newCr.length ? 'admin' : null;
     } else if (role === 'lgu_ldrrmc') {
       kind = sos ? 'sos' : newInc.length ? newInc[0].hazard : needsDispatch ? 'attention' : newN.some((n) => n.type === 'dispatch') ? 'dispatch' : null;
     }

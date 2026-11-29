@@ -127,7 +127,7 @@ export async function verifyRoles(db) {
   assert.match(noGPSAssignment.instructions,/No GPS location/);
   const deliveries = async (eventId) => (await query('select user_id from public.emergency_delivery where event_id=$1',[eventId])).rows.map(r => r.user_id).sort();
   assert.deepEqual(await deliveries(noGPSAssignment.id), [bfp.admin.id, bfp.member.id].sort());
-  const dutyRecipients = (await query("select id from public.profiles where not disabled and removed_at is null and (role='lgu_ldrrmc' or (role='barangay_official' and barangay_id=$1))",[locality.id])).rows.map(r=>r.id).sort();
+  const dutyRecipients = (await query("select id from public.profiles where not disabled and removed_at is null and ((role='lgu_ldrrmc' and not coalesce(is_super_admin,false)) or (role='barangay_official' and barangay_id=$1))",[locality.id])).rows.map(r=>r.id).sort();
   assert.deepEqual(await deliveries(noGPS.id), dutyRecipients);
   assert.equal((await first("select count(*)::int as n from net.fixture_calls where url='https://worker.example.test' and headers->>'Authorization'='Bearer fixture-emergency-token'")).n,3);
   // Removing the oldest unit's staff did not silently block or redirect a fire assignment.
