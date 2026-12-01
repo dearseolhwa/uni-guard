@@ -1917,7 +1917,14 @@ const UG_DISPATCH = (function () {
       ui.render();
       await ui.loadRouteData(d.route);
     },
-    'dispatch-refresh': () => { const A0 = app(); if (A0 && A0.S && A0.S.bgMenu) A0.S.bgMenu = false; return loadAll(); },
+    'dispatch-refresh': () => { const A0 = app(); if (A0 && A0.S && A0.S.bgMenu) A0.S.bgMenu = false;
+      const sess = A0 && A0.S && A0.S.session;
+      return loadAll().then(() => {
+        if (!A0 || A0.S.session !== sess) return;
+        const offline = state.error || !Repo.client() || navigator.onLine === false;
+        A0.toast(state.error || (offline ? 'No connection. Showing the last saved information.' : 'Up to date'), offline ? 'warning' : 'info');
+      });
+    },
     'dispatch-eqf': (d) => { state.eqF = d.v; app().render(); },
     'dispatch-mtab': (d) => { state.mTab = d.v === 'done' ? 'done' : 'active'; app().render(); },
     'dispatch-rail-pin': () => {

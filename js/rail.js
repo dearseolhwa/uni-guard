@@ -22,6 +22,7 @@ const UG_RAIL = (() => {
   const PIN_KEY = 'uniguard.rail.pinned';
 
   let hover = false;   /* pointer is over the rail */
+  let fromGroup = false;   /* a group row is opening its first page: keep the rail as it is */
   let shut = false;    /* a section was just picked: stay closed until the pointer leaves */
 
   function pinned() {
@@ -76,7 +77,7 @@ const UG_RAIL = (() => {
   /* picking a section closes the hovered rail (the pin button does not) */
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('.ug-rail button');
-    if (!b || b.classList.contains('ugr-pin') || b.classList.contains('ugr-swav') || b.hasAttribute('data-rail-group')) return;
+    if (!b || fromGroup || b.classList.contains('ugr-pin') || b.classList.contains('ugr-swav') || b.hasAttribute('data-rail-group')) return;
     const r = b.closest('.ug-rail');
     if (r.classList.contains('is-pinned')) return;
     clearTimeout(openTimer); openTimer = 0;
@@ -88,6 +89,8 @@ const UG_RAIL = (() => {
   }, true);
 
   const ICON = {
+    swap: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg>',
     pin: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5Z"/><path d="M12 14v6"/></svg>',
     logout: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -106,17 +109,25 @@ const UG_RAIL = (() => {
   /* a parent row that folds its pages in and out (after the reference menu:
      "+" / "−" on the right, the pages indented under a thin line, the
      current page as the pill). { key, icon, label, children: [items] }.
-     Open or closed is remembered per group on this device; a group with the
-     current page opens by itself. */
+     Picking a folded group opens it and shows its first page; picking it again
+     folds it, and a group holding the current page only folds and unfolds.
+     Open or closed is remembered per group on this device; a group opens by
+     itself when one of its pages becomes the current one, and can then be
+     folded without the next redraw opening it again. */
   const GROUP_KEY = 'uniguard.rail.groups';
   function groupState() { try { return JSON.parse(localStorage.getItem(GROUP_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function saveGroups(st) { try { localStorage.setItem(GROUP_KEY, JSON.stringify(st)); } catch (e) { } }
+  const groupOn = {};   /* per group: did it hold the current page at the last redraw */
   const TOG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">' +
     '<path d="M5 12h14"/><path class="ugr-tog-v" d="M12 5v14"/></svg>';
   function group(g) {
     const kids = g.children || [];
     const hasOn = kids.some((k) => k.on);
-    const saved = groupState()[g.key];
-    const open = hasOn || saved === true;
+    const st = groupState();
+    if (hasOn && groupOn[g.key] === false) { st[g.key] = true; saveGroups(st); }
+    groupOn[g.key] = hasOn;
+    const saved = st[g.key];
+    const open = typeof saved === 'boolean' ? saved : hasOn;
     const n = kids.reduce((a, k) => a + (Number(k.count) || 0), 0);
     return '<div class="ugr-grp' + (open ? ' is-open' : '') + (hasOn ? ' has-on' : '') + '" data-rail-grp="' + esc(g.key) + '">' +
       '<button type="button" class="ugr-i ugr-par' + (hasOn ? ' is-par-on' : '') + '" data-rail-group="' + esc(g.key) + '" aria-expanded="' + open + '"' +
@@ -127,27 +138,40 @@ const UG_RAIL = (() => {
       '<div class="ugr-sub" role="group" aria-label="' + esc(g.label) + '">' + kids.map((k) => item(k, 'ugr-subi')).join('') + '</div>' +
     '</div>';
   }
-  /* the parent row opens or closes its group in place (no redraw) */
+  /* the parent row: fold or unfold in place; unfolding a group that does not
+     hold the current page also shows its first page. On a rail of icons the
+     pages are out of view, so there it always goes to the first page. */
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-rail-group]');
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
     const g = b.closest('.ugr-grp'); if (!g) return;
-    const open = !g.classList.contains('is-open');
+    const key = b.getAttribute('data-rail-group');
+    const icons = getComputedStyle(b.querySelector('.ugr-lbl')).opacity === '0' && !b.closest('.ug-rail').matches('.is-pinned, .is-hover');
+    const open = icons || !g.classList.contains('is-open');
     g.classList.toggle('is-open', open);
     b.setAttribute('aria-expanded', String(open));
-    const st = groupState(); st[b.getAttribute('data-rail-group')] = open;
-    try { localStorage.setItem(GROUP_KEY, JSON.stringify(st)); } catch (err) { }
+    const st = groupState(); st[key] = open; saveGroups(st);
+    const first = g.querySelector('.ugr-subi');
+    if (!first || !open || (g.classList.contains('has-on') && !icons) || first.classList.contains('is-on')) return;
+    const byKey = e.detail === 0;
+    fromGroup = true;
+    try { first.click(); } finally { fromGroup = false; }
+    /* the page was redrawn: a keyboard user stays on the group's row */
+    if (byKey) setTimeout(() => {
+      const again = Array.from(document.querySelectorAll('[data-rail-group]')).find((x) => x.getAttribute('data-rail-group') === key);
+      if (again) again.focus({ preventScroll: true });
+    }, 0);
   }, true);
 
   /* a two-part switch under the brand (Super Admin / Operations):
-     [{ label, attrs, on, count }]. The closed rail shows the account's initial
+     [{ label, attrs, on, count }]. The closed rail shows a swap icon
      in its place; tapping that keeps the sidebar open, which is the only way
      in on a touch screen. It is out of the tab order because focusing anything
      in the rail already opens it. */
   function switcher(parts, u) {
     return '<div class="ugr-swbox">' +
-      '<button type="button" class="ugr-swav" data-act="rail-pin" tabindex="-1" aria-label="Open the sidebar" title="' + esc((u.name || '') + (u.sub ? ', ' + u.sub : '')) + '">' + esc(u.initial || '?') + '</button>' +
+      '<button type="button" class="ugr-swav" data-act="rail-pin" tabindex="-1" aria-label="Open the sidebar" title="' + esc((u.name || '') + (u.sub ? ', ' + u.sub : '')) + '">' + ICON.swap + '</button>' +
       '<div class="ugr-sw" role="group" aria-label="Switch section">' + parts.map((p) => {
         const n = Number(p.count) || 0;
         return '<button type="button" class="ugr-swb' + (p.on ? ' is-on' : '') + '"' + (p.attrs || '') + (p.on ? ' aria-current="true"' : '') +

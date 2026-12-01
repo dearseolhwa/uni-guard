@@ -742,7 +742,7 @@ const UG_SETTINGS = (function () {
         '<span style="font-size:13px;font-weight:600">' + esc(label) + '</span>' +
         '<span class="ug-dim" style="font-size:11px;line-height:1.5">' + esc(help) + '</span>' +
       '</span>' +
-      '<button class="ug-toggle' + (isOn ? ' is-on' : '') + '" role="switch" aria-checked="' + isOn + '"' +
+      '<button class="ug-toggle' + (isOn ? ' is-on' : '') + '" role="switch" aria-checked="' + isOn + '" aria-label="' + esc(label) + '"' +
         A('settings-toggle', attr({ path: path, v: onValue || 'true' })) + '>' +
         '<span class="ug-toggle-knob"></span>' +
       '</button>' +

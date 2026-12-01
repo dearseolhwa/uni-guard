@@ -946,3 +946,16 @@ html .ug-bg .sar-scope.is-ops ~ .bg-body .bg-page > .ug-col.rp > .rp-tabs { marg
   .ug-sa .sa-hero-btns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .ug-sa .sa-hero-btns > button { padding: 0 6px; font-size: 12px; gap: 4px; }
 }
+
+/* wider screens: the bell at the top right of the Super Admin's own pages */
+.ug-sa .sa-dbell { display: none; }
+@media (min-width: 768px) {
+  .ug-sa .sa-dbell { position: absolute; z-index: 5; top: 18px; right: 32px; width: 40px; height: 40px; display: grid; place-items: center;
+    border: 1px solid #EFE7D6; border-radius: 999px; background: #fff; color: #3A2A08; cursor: pointer; box-shadow: 0 4px 14px -8px rgba(92,58,10,.5); }
+  .ug-sa .sa-dbell:hover, .ug-sa .sa-dbell.is-on { background: #FFF4DC; }
+  .ug-sa .sa-dbell:focus-visible { outline: 2px solid #7A4E00; outline-offset: 2px; }
+  .ug-sa .sa-dbell span { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; padding: 0 5px; display: grid; place-items: center;
+    border-radius: 999px; background: #DC2626; color: #fff; font-size: 11px; font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px #fff; }
+  .ug-sa .sa-dbell i { position: absolute; top: 7px; right: 8px; width: 9px; height: 9px; border-radius: 999px; background: #737373; box-shadow: 0 0 0 2px #fff; }
+  .ug-sa .sa-hero .sa-hero-head { padding-right: 88px; }
+}

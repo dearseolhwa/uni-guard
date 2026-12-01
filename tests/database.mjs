@@ -129,7 +129,7 @@ try {
       'STOP: relief security or publication evidence is missing. Review the listed relief milestones.');
     await tx.exec('alter table public.authorized_beneficiaries enable row level security');
   });
-  console.log('Applied the entire 001–092 chain in embedded PostgreSQL with Auth/Storage fixtures.');
+  console.log('Applied the entire 001–096 chain in embedded PostgreSQL with Auth/Storage fixtures.');
   await db.exec(`
     insert into auth.users(id,email) values
       ('00000000-0000-4000-8000-000000000001', 'actor@example.test'),

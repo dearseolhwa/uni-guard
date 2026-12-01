@@ -261,12 +261,17 @@
     const prevRoute = (prev && prev.dataset && prev.dataset.route) || null;
     const top = prev ? prev.scrollTop : 0;
     const prevSide = q('.ug-side');
-    const prevRailNav = q('.ug-rail .ugr-nav');
+    const prevRailNav = q('.ug-rail .ugr-nav, .ug-rw-side .rw-nav');
     const sideTop = prevSide ? prevSide.scrollTop : 0;
     const railTop = prevRailNav ? prevRailNav.scrollTop : 0;
     const prevNear = q('.rw-rows--scroll');
     const nearTop = prevNear ? prevNear.scrollTop : 0;
     const openRelief = new Set(qa('[data-relief-disclosure][open]', root).map((el) => el.dataset.reliefDisclosure));
+    /* a dropdown the person has open stays open when live data redraws the
+       same page; one whose option was just picked (data-used) closes */
+    const prevPanels = qa('[data-more-panel]', root);
+    const panelRoute = window.__ugPanelRoute;
+    const openPanels = prevPanels.map((el, i) => ({ i: i, top: el.scrollTop, keep: !el.hidden && !el.dataset.used })).filter((x) => x.keep);
     S.view = viewFor();
     S.role = S.session ? S.session.role : 'citizen';
     if (S.session) {
@@ -286,6 +291,12 @@
       const stage = (S.session.role === 'citizen' && !isWide()) ? 'ug-stage ug-stage--m' : 'ug-stage ug-stage--d';
       root.innerHTML = '<div class="' + stage + '">' + UG_SCREENS.frame(st) + '</div>';
     }
+
+    const nextPanels = qa('[data-more-panel]', root);
+    if (panelRoute === S.route && nextPanels.length === prevPanels.length) {
+      openPanels.forEach((x) => { nextPanels[x.i].hidden = false; nextPanels[x.i].scrollTop = x.top; });
+    }
+    window.__ugPanelRoute = S.route;
 
     const nextResponseMap = q('[data-response-report]');
     if (responseMap && nextResponseMap && responseMap.dataset.responseReport === nextResponseMap.dataset.responseReport &&
@@ -339,8 +350,8 @@
     if (newSide && sideTop) newSide.scrollTop = sideTop;
     const newNear = q('.rw-rows--scroll');
     if (newNear && nearTop) newNear.scrollTop = nearTop;
-    /* the shared sidebar (js/rail.js) keeps its scroll position */
-    const newRailNav = q('.ug-rail .ugr-nav');
+    /* the shared sidebar (js/rail.js) and the resident's keep their scroll position */
+    const newRailNav = q('.ug-rail .ugr-nav, .ug-rw-side .rw-nav');
     if (newRailNav && railTop) newRailNav.scrollTop = railTop;
     if (focusField) {
       const el = q('[data-field="' + focusField + '"]');
@@ -2239,7 +2250,7 @@
       const wrap = el.closest('.ug-wmore');
       if (!wrap) return;
       const panel = wrap.querySelector('[data-more-panel]');
-      if (panel) panel.hidden = !panel.hidden;
+      if (panel) { panel.hidden = !panel.hidden; delete panel.dataset.used; }
     },
 
     /* shelter detail view: the full record, occupancy, contact and Waze */
@@ -3877,7 +3888,7 @@
     },
 
     /* "Try Again" on the Users / Activity Log error panel */
-    'admin-load': async () => { await loadRouteData(S.route); },
+    'admin-load': async () => { toast('Refreshing\u2026', 'info'); await loadRouteData(S.route); },
 
     'admin-create': async () => {
       if (!isSuperAdmin()) { toast('Only the Super Admin can create accounts', 'warning'); return; }
@@ -5351,6 +5362,7 @@
     'alarm-test': () => {
       const ra = UG_ALARM.roleAlarms(S.session && S.session.role, S.session && S.session.superAdmin);
       if (!UG_ALARM.play(ra.test, { force: true })) toast('This browser cannot play the alarm sound', 'warning');
+      else toast('Playing the test alarm. If you hear nothing, check this device\u2019s volume.', 'info');
     },
     'settings-toggle': (d) => {
       const path = d.path;
@@ -6099,6 +6111,12 @@
      the page would leave the panel in a stale position. Closing on page
      scroll keeps the experience clean. Scrolling INSIDE the panel (the
      barangay list itself) is allowed and does not close the combo. */
+  /* a choice inside an open dropdown: the next redraw closes it (renderNow) */
+  document.addEventListener('click', (e) => {
+    const p = e.target.closest && e.target.closest('[data-act]') && e.target.closest('[data-more-panel]');
+    if (p) p.dataset.used = '1';
+  }, true);
+
   /* the notification panel closes on a tap outside it or Escape */
   document.addEventListener('click', (e) => {
     if (!S.notifPanel || !e.target || !e.target.closest) return;

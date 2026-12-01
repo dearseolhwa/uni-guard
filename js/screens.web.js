@@ -80,6 +80,15 @@ const UG_WEB = (() => {
      'M0 76C65 60 135 88 210 66C265 50 310 62 360 56L360 140L0 140Z', 'M0 96C90 82 175 106 260 84C305 72 335 80 360 76L360 140L0 140Z',
      'M0 114C75 102 150 122 230 106C285 94 325 102 360 98L360 140L0 140Z'].map((d, n) =>
       '<path d="' + d + '" fill="url(#rwWave' + n + ')"/>').join('') + '</svg></div>';
+  /* the reminder's backdrop: a few streets and the way to a home pin */
+  const HOME_MAP = '<svg class="rw-ha-map" viewBox="0 0 420 110" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" fill="none" stroke-linecap="round">' +
+    '<g stroke="#991B1B" stroke-opacity=".1" stroke-width="6"><path d="M-10 82C70 70 120 92 210 74S340 60 430 72"/><path d="M60-10C72 30 64 70 84 120"/><path d="M168-10C160 30 190 70 184 120"/><path d="M290-10C276 30 310 74 300 120"/></g>' +
+    '<g stroke="#991B1B" stroke-opacity=".07" stroke-width="3"><path d="M-10 30C80 22 150 40 230 24S350 14 430 26"/><path d="M372-10C362 40 384 80 376 120"/></g>' +
+    '<path d="M74 80C120 88 160 84 186 78C187 68 183 58 179 50C196 50 212 50 226 50" stroke="#991B1B" stroke-opacity=".5" stroke-width="2" stroke-dasharray="1 6"/>' +
+    '<circle cx="74" cy="80" r="4.5" fill="#fff" stroke="#991B1B" stroke-opacity=".6" stroke-width="2"/>' +
+    '<g transform="translate(0 18)"><circle cx="228" cy="26" r="16" fill="#991B1B" fill-opacity=".08"/>' +
+    '<path d="M228 34c-6-7-9-10.500-9-15a9 9 0 0 1 18 0c0 4.500-3 8-9 15Z" fill="#991B1B"/><circle cx="228" cy="19" r="3.200" fill="#fff"/></g></svg>';
+
   /* the "Add your home address" reminder, once closed, stays closed for
      this account on this device (js/app.js rw-home-dismiss) */
   function homeAskHidden(st) {
@@ -222,8 +231,9 @@ const UG_WEB = (() => {
       /* the resident can close it; it stays closed on this device, and
          Settings › Home address is always there to add one later */
       (st.session && !st.session.home_address && !homeAskHidden(st)
-        ? '<div class="rw-homeask-wrap"><button class="rw-homeask"' + A('rw-home-setup') + '>' + I('home', 18) + '<span><b>Add your home address</b>' +
-            '<small>If you send an SOS with location off, responders go there.</small></span>' + I('chevron', 16) + '</button>' +
+        ? '<div class="rw-homeask-wrap">' + HOME_MAP + '<button class="rw-homeask"' + A('rw-home-setup') + '><span class="rw-ha-ico">' + I('home', 22) + '</span>' +
+            '<span class="rw-ha-t"><b>Add your home address</b><small>If you send an SOS with location off, responders go there.</small></span>' +
+            '<span class="rw-ha-go">Add address' + I('chevron', 14) + '</span></button>' +
             '<button class="rw-homeask-x"' + A('rw-home-dismiss') + ' aria-label="Hide this reminder" title="Hide this reminder">' + I('x', 16) + '</button></div>'
         : '') +
 

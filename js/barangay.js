@@ -166,7 +166,7 @@ const UG_BRGY = (() => {
 
   /* the Super Admin in the console: the Operations half of the sidebar's
      switch. Every page is in view under its group title, nothing folds;
-     Settings and Sign out stay at the foot. Pages both halves link to
+     Settings ends the list; the account and Sign out stay at the foot. Pages both halves link to
      (Analytics, Reports, Settings) keep the half they were opened from. */
   const SUP_GROUPS = [
     ['', ['dashboard']],
@@ -191,10 +191,10 @@ const UG_BRGY = (() => {
     };
     return UG_RAIL.html({
       theme: 'admin', id: 'ug-console-nav', label: 'Operations sections',
-      brand: { attrs: A('nav', attr({ route: 'admin-home' })), label: 'Go to the Super Admin main screen', sub: s.name || 'Super Admin' },
+      brand: { attrs: A('nav', attr({ route: 'admin-home' })), label: 'Go to the Super Admin main screen', sub: 'Super Admin' },
       switch: UG_SUPERADMIN.railSwitch('ops'),
-      groups: SUP_GROUPS.map((g) => ({ title: g[0], items: g[1].map(page) })),
-      tools: [page('settings')],
+      groups: SUP_GROUPS.map((g) => ({ title: g[0], items: g[1].map(page) })).concat([{ divider: true, items: [page('settings')] }]),
+      account: true,
       user: { initial: UG_RAIL.initial(s.name, 'S'), name: s.name || 'Super Admin', sub: 'Super Admin' },
       signout: A('logout')
     });

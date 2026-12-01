@@ -953,21 +953,37 @@ span.ug-chip, div.ug-chip { cursor: default; }
 .sd-src.is-off { color: #B91C1C; font-weight: 600; }
 .sd-modal .sos-landmark { margin-top: 12px; }
 .inc-locnote { margin: 0; padding: 10px 14px 12px; border-top: 1px solid var(--ug-line, #EEE); }
-.rw-homeask { width: 100%; display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-radius: 20px; cursor: pointer; text-align: left;
-  font: inherit; background: #FFF7ED; border: 1px solid #FED7AA; color: #7C2D12; }
-.rw-homeask > svg:first-child { flex: none; color: #C2410C; }
-.rw-homeask span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.rw-homeask b { font-size: 14px; font-weight: 800; }
-.rw-homeask small { font-size: 12.5px; color: #9A3412; }
-.rw-homeask:hover { background: #FFEDD5; }
-/* the close button sits on the card's right edge; the card leaves room for it */
-.rw-homeask-wrap { position: relative; }
-.rw-homeask-wrap .rw-homeask { padding-right: 64px; }
-.rw-homeask-wrap .rw-homeask > svg:last-child { display: none; }
-.rw-homeask-x { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); width: 36px; height: 36px; border: 0; border-radius: 999px;
-  display: grid; place-items: center; background: transparent; color: #9A3412; cursor: pointer; transition: background .15s; }
-.rw-homeask-x:hover { background: #FED7AA; }
-.rw-homeask-x:focus-visible { outline: 2px solid #C2410C; outline-offset: 2px; }
+.rw-homeask-wrap { position: relative; overflow: hidden; isolation: isolate; border-radius: 24px; border: 1px solid rgba(153,27,27,.1);
+  background: linear-gradient(100deg, #fff 30%, #FFF6F5 70%, #FDECEA 100%); box-shadow: 0 10px 28px -20px rgba(127,29,29,.45); transition: border-color .2s, box-shadow .2s; }
+.rw-homeask-wrap:hover { border-color: rgba(153,27,27,.22); box-shadow: 0 14px 32px -18px rgba(127,29,29,.5); }
+/* streets and a home pin, fading out before they reach the text */
+.rw-ha-map { position: absolute; z-index: 0; top: 0; right: 96px; width: 420px; height: 100%; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); }
+.rw-homeask { position: relative; z-index: 1; width: 100%; display: flex; align-items: center; gap: 18px; padding: 20px 72px 20px 24px;
+  border: 0; border-radius: inherit; background: none; cursor: pointer; text-align: left; font-family: inherit; color: var(--rw-ink, #171717); }
+.rw-ha-ico { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; color: #991B1B;
+  background: #FEF2F2; box-shadow: inset 0 0 0 1px rgba(153,27,27,.1); }
+.rw-ha-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.rw-ha-t b { font-size: 16px; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
+.rw-ha-t small { font-size: 13px; line-height: 1.45; color: #5F5F5F; }
+/* frosted, so the streets soften behind it */
+.rw-ha-go { flex: none; height: 42px; padding: 0 14px 0 18px; display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; white-space: nowrap;
+  font-size: 13.5px; font-weight: 700; color: #991B1B; background: rgba(255,255,255,.72); box-shadow: inset 0 0 0 1px rgba(153,27,27,.2);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: background .2s, color .2s; }
+.rw-homeask:hover .rw-ha-go { background: #991B1B; color: #fff; }
+.rw-homeask:focus-visible { outline: 2px solid #991B1B; outline-offset: -4px; }
+.rw-homeask-x { position: absolute; z-index: 2; top: 50%; right: 20px; width: 36px; height: 36px; margin-top: -18px; display: grid; place-items: center;
+  border: 0; border-radius: 999px; background: none; color: #6B4A4A; cursor: pointer; transition: background .2s; }
+.rw-homeask-x:hover { background: rgba(153,27,27,.09); color: #991B1B; }
+.rw-homeask-x:focus-visible { outline: 2px solid #991B1B; outline-offset: 2px; }
+@media (max-width: 767px) {
+  .rw-homeask { flex-wrap: wrap; gap: 12px 14px; padding: 16px; }
+  .rw-ha-ico { width: 44px; height: 44px; border-radius: 14px; }
+  .rw-ha-t { padding-right: 36px; }
+  .rw-ha-go { flex: 1 0 100%; height: 44px; justify-content: center; }
+  .rw-homeask-x { top: 10px; right: 10px; margin: 0; }
+  .rw-ha-map { display: none; }
+}
 .rw-homepin { height: 240px; border-radius: 16px; overflow: hidden; }
 .ua-homepin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -4px 0 14px; }
 .ua-homepin-on { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #15803D; }

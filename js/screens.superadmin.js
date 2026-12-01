@@ -495,16 +495,15 @@ const UG_SUPERADMIN = (function () {
     };
     return UG_RAIL.html({
       theme: 'admin', id: 'ug-admin-nav', label: 'Super Admin sections',
-      brand: { attrs: btn(home ? 'sa-view' : 'sa-open', { view: 'overview' }), label: 'Go to the overview', sub: s.name || 'Super Admin' },
+      brand: { attrs: btn(home ? 'sa-view' : 'sa-open', { view: 'overview' }), label: 'Go to the overview', sub: 'Super Admin' },
       switch: railSwitch('admin'),
       groups: [
-        { items: [view('overview', 'home', 'Overview'),
-          { attrs: btn(home ? 'sa-notif' : 'sa-open-notif') + ' aria-haspopup="dialog"', icon: li('bell', 20), label: 'Notifications',
-            on: route === 'notifications', count: adminFeed().count, alert: true }] },
+        { items: [view('overview', 'home', 'Overview')] },
         { title: 'Manage', items: [view('accounts', 'users', 'Accounts', 'users'), view('activity', 'activity', 'Activity', 'audit')] },
-        { title: 'Reports', items: [page('analytics'), page('reporting')] }
+        { title: 'Reports', items: [page('analytics'), page('reporting')] },
+        { divider: true, items: [page('settings')] }
       ],
-      tools: [page('settings')],
+      account: true,
       user: { initial: UG_RAIL.initial(s.name, 'S'), name: s.name || 'Super Admin', sub: 'Super Admin' },
       signout: btn('logout')
     });
@@ -512,8 +511,12 @@ const UG_SUPERADMIN = (function () {
   const sidebar = () => { sideFor(ROUTE); return rail(ROUTE, S().session || {}); };
 
   function hero(total, disabledN) {
-    /* the views are in the sidebar (wider screens) and the bottom bar (phones) */
-    const top = '';
+    /* the views are in the sidebar (wider screens) and the bottom bar (phones);
+       wider screens open notifications here, phones from phoneHeader */
+    const n = adminFeed().count, o = otherUnread();
+    const top = '<button type="button" class="sa-dbell' + (st.notif ? ' is-on' : '') + '"' + btn('sa-notif') + ' title="Notifications" aria-haspopup="dialog" aria-expanded="' + st.notif + '" aria-label="Notifications' +
+      (n ? ', ' + n + ' for the Super Admin' : '') + (o ? ', ' + o + ' other unread' : '') + '">' + li('bell', 18) +
+      (n ? '<span>' + (n > 9 ? '9+' : n) + '</span>' : o ? '<i></i>' : '') + '</button>';
     if (st.view === 'overview') {
       return '<section class="sa-hero" data-sa-hero>' + top +
         '<div class="sa-hero-body">' +
@@ -1371,7 +1374,7 @@ const UG_SUPERADMIN = (function () {
       pendingView = view;
       window.location.hash = '#' + ROUTE;
     },
-    /* the sidebar's Notifications on a console page: back here, panel open */
+    /* the bell on a console page (phones): back here, panel open */
     'sa-open-notif': () => {
       pendingNotif = { notif: true, notifSeenPrev: seenAt() };
       markSeen();
