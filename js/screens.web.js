@@ -67,9 +67,6 @@ const UG_WEB = (() => {
       : route === 'report-detail' ? 'reports' : route;
   }
 
-  const FOLD_KEY = 'uniguard_resident_sidebar_minimized';
-  function folded() { try { return localStorage.getItem(FOLD_KEY) === 'true'; } catch (e) { return false; } }
-
   /* layered waves along the bottom of the sidebar */
   const WAVES = '<div class="rw-waves" aria-hidden="true"><svg viewBox="0 0 360 140" preserveAspectRatio="none">' +
     '<defs>' + [['#7F1D1D', '.45', '#5F0E1E', '.6'], ['#881337', '.5', '#4C0519', '.65'], ['#991B1B', '.55', '#450A0A', '.7'],
@@ -106,13 +103,12 @@ const UG_WEB = (() => {
     const s = st.session;
     const active = rwActive(st.route);
     const unread = (U.DATA.notifications || []).filter((n) => n.unread).length;
-    return '<aside class="ug-rw-side" id="ug-resident-nav">' +
+    return '<aside class="ug-rw-side' + UG_RAIL.stateClass() + '" id="ug-resident-nav">' +
       '<div class="rw-brand">' +
         '<button class="rw-brand-btn"' + A('nav', attr({ route: 'home' })) + ' aria-label="Go to the home screen">' + U.brandMark(52) +
           '<span class="rw-word">Uni<em>Guard</em></span>' +
           (s.barangay ? '<span class="rw-tag">Brgy. ' + esc(s.barangay) + '</span>' : '') + '</button>' +
-        '<div class="rw-fold"><button class="rw-fold-btn"' + A('rw-fold') + ' aria-label="Minimize sidebar" title="Minimize sidebar">' +
-          '<span style="display:flex;transform:rotate(180deg)">' + I('chevron', 14) + '</span></button></div>' +
+        '<div class="rw-fold">' + UG_RAIL.pinButton('rw-fold-btn rw-railpin') + '</div>' +
       '</div>' +
       '<nav class="rw-nav">' + RNAV.map((n) => rwItem(n, active, unread)).join('') +
         RMENU.map((n) => rwItem(n, active, 0, ' rw-nav-i--sub')).join('') +
@@ -728,7 +724,7 @@ const UG_WEB = (() => {
   }
 
   function frameCitizenWeb(st) {
-    return '<div class="ug ug-frame ug-w ug-rw' + (folded() ? ' is-folded' : '') + (st.fixed ? ' ug-fixed' : '') + '"' +
+    return '<div class="ug ug-frame ug-w ug-rw' + (st.fixed ? ' ug-fixed' : '') + '"' +
       (st.fixed ? ' style="width:' + st.w + 'px;height:' + st.h + 'px"' : '') + '>' +
       '<div class="ug-rw-shell">' +
         rwSide(st) +

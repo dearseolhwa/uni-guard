@@ -19,6 +19,8 @@
  */
 const UG_RAIL = (() => {
   const esc = (s) => UG_UTIL.esc(s);
+  /* the resident's own sidebar (js/screens.web.js rwSide) opens and pins the same way */
+  const RAILS = '.ug-rail, .ug-rw-side';
   const PIN_KEY = 'uniguard.rail.pinned';
 
   let hover = false;   /* pointer is over the rail */
@@ -31,10 +33,10 @@ const UG_RAIL = (() => {
 
   function setPinned(on) {
     try { localStorage.setItem(PIN_KEY, on ? '1' : '0'); } catch (e) { }
-    document.querySelectorAll('.ug-rail').forEach((r) => {
+    document.querySelectorAll(RAILS).forEach((r) => {
       r.classList.toggle('is-pinned', on);
       r.classList.remove('is-shut');
-      const b = r.querySelector('.ugr-pin');
+      const b = r.querySelector('.ugr-pin, .rw-railpin');
       if (b) {
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
         const label = on ? 'Let the sidebar close' : 'Keep the sidebar open';
@@ -58,27 +60,27 @@ const UG_RAIL = (() => {
     clearTimeout(openTimer); openTimer = 0;
     hover = false;
     shut = false;
-    document.querySelectorAll('.ug-rail').forEach((x) => x.classList.remove('is-hover', 'is-shut'));
+    document.querySelectorAll(RAILS).forEach((x) => x.classList.remove('is-hover', 'is-shut'));
   }
   document.addEventListener('pointermove', (e) => {
     if (e.pointerType && e.pointerType !== 'mouse') return;
-    const r = e.target.closest && e.target.closest('.ug-rail');
+    const r = e.target.closest && e.target.closest(RAILS);
     if (!r) { if (hover || shut || openTimer) leave(); return; }
     /* a section was just picked: stay closed until the pointer really leaves */
     if (hover || shut || openTimer) return;
     openTimer = setTimeout(() => {
       openTimer = 0;
       hover = true;
-      document.querySelectorAll('.ug-rail').forEach((x) => x.classList.add('is-hover'));
+      document.querySelectorAll(RAILS).forEach((x) => x.classList.add('is-hover'));
     }, OPEN_DELAY);
   }, { passive: true });
   /* the pointer left the window altogether */
   document.documentElement.addEventListener('mouseleave', () => { if (hover || shut || openTimer) leave(); });
   /* picking a section closes the hovered rail (the pin button does not) */
   document.addEventListener('click', (e) => {
-    const b = e.target.closest && e.target.closest('.ug-rail button');
-    if (!b || fromGroup || b.classList.contains('ugr-pin') || b.classList.contains('ugr-swav') || b.hasAttribute('data-rail-group')) return;
-    const r = b.closest('.ug-rail');
+    const b = e.target.closest && e.target.closest(RAILS) && e.target.closest('button');
+    if (!b || fromGroup || b.matches('.ugr-pin, .rw-railpin') || b.classList.contains('ugr-swav') || b.hasAttribute('data-rail-group')) return;
+    const r = b.closest(RAILS);
     if (r.classList.contains('is-pinned')) return;
     clearTimeout(openTimer); openTimer = 0;
     shut = true;
@@ -180,6 +182,16 @@ const UG_RAIL = (() => {
       }).join('') + '</div></div>';
   }
 
+  /* the open / pinned classes and the pin button, for the resident's sidebar */
+  function stateClass() {
+    const pin = pinned();
+    return (pin ? ' is-pinned' : '') + (hover && !pin ? ' is-hover' : '') + (shut && !pin ? ' is-shut' : '');
+  }
+  function pinButton(cls) {
+    const pin = pinned(), label = pin ? 'Let the sidebar close' : 'Keep the sidebar open';
+    return '<button type="button" class="' + cls + '" data-act="rail-pin" aria-pressed="' + pin + '" aria-label="' + label + '" title="' + label + '">' + ICON.pin + '</button>';
+  }
+
   /* opts: { theme, id, label, brand: { attrs, label, sub }, groups: [{ title, items }],
              switch: [parts], tools: [items], user: { initial, name, sub }, signout: attrs } */
   function html(opts) {
@@ -220,6 +232,6 @@ const UG_RAIL = (() => {
   /* the first letter of a name, for the avatar */
   const initial = (name, fallback) => (String(name || fallback || '?').trim().charAt(0) || '?').toUpperCase();
 
-  return { html, pinned, setPinned, initial };
+  return { html, pinned, setPinned, stateClass, pinButton, initial };
 })();
 window.UG_RAIL = UG_RAIL;

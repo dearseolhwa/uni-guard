@@ -226,6 +226,14 @@
     if (!a || !root.contains(a)) return null;
     const documentButton = UG_RW.reliefDocumentSelector(a);
     if (documentButton) return { sel: documentButton };
+    /* a sidebar button reached with the keyboard keeps its place (and the sidebar stays open) */
+    const rail = a.closest('.ug-rail, .ug-rw-side');
+    if (rail && a.tagName === 'BUTTON' && a.matches(':focus-visible')) {
+      const at = ['data-act', 'data-route', 'data-view', 'data-rail-group'].filter((n) => a.hasAttribute(n))
+        .map((n) => '[' + n + '="' + CSS.escape(a.getAttribute(n)) + '"]').join('');
+      const kind = a.classList[0] ? '.' + CSS.escape(a.classList[0]) : '';
+      if (at) return { sel: ':is(.ug-rail, .ug-rw-side) button' + kind + at };
+    }
     if (!/^(INPUT|TEXTAREA)$/.test(a.tagName)) return null;
     const k = KEEP_ATTRS.find((n) => a.getAttribute(n));
     if (!k) return null;
@@ -2579,15 +2587,7 @@
     /* the shared sidebar (js/rail.js): the pin keeps it open beside the page,
        remembered on this device for every portal */
     'rail-pin': () => UG_RAIL.setPinned(!UG_RAIL.pinned()),
-    /* resident shell (css/resident.css): fold the sidebar to icons, which is
-       remembered on this device, and the drawer menu on narrower screens */
-    'rw-fold': () => {
-      const fr = q('.ug-rw');
-      if (!fr) return;
-      const on = !fr.classList.contains('is-folded');
-      fr.classList.toggle('is-folded', on);
-      try { localStorage.setItem('uniguard_resident_sidebar_minimized', String(on)); } catch (e) { }
-    },
+    /* resident shell (css/resident.css): the drawer menu on narrower screens */
     'rw-drawer': () => { const fr = q('.ug-rw'); if (fr) fr.classList.toggle('is-drawer'); },
     'rw-pmenu': () => { const fr = q('.ug-rw'); if (fr) fr.classList.toggle('is-pmenu'); },
     /* staff phone menu (barangay / LDRRMO): kept in state so a live refresh

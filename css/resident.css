@@ -88,16 +88,6 @@
 .rw-waves { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; pointer-events: none; z-index: 0; }
 .rw-waves svg { width: 100%; height: 100%; display: block; }
 
-/* folded sidebar: emblem and icons only */
-.ug-rw.is-folded .ug-rw-side { width: 80px; }
-.ug-rw.is-folded .rw-word, .ug-rw.is-folded .rw-tag, .ug-rw.is-folded .rw-nav-i .rw-lab, .ug-rw.is-folded .rw-fold::before { display: none; }
-.ug-rw.is-folded .rw-brand { padding: 20px 8px 0; }
-.ug-rw.is-folded .rw-fold { justify-content: center; margin-top: 10px; }
-.ug-rw.is-folded .rw-fold-btn svg { transform: rotate(180deg); }
-.ug-rw.is-folded .rw-nav { padding: 16px 8px 150px; align-items: center; }
-.ug-rw.is-folded .rw-nav-i { width: 44px; height: 44px; padding: 0; justify-content: center; }
-.ug-rw.is-folded .rw-nav-i svg { width: 20px; height: 20px; }
-.ug-rw.is-folded .rw-nav-i .rw-count { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; padding: 0; font-size: 0; background: #fff; box-shadow: 0 0 0 2px var(--rw-red); }
 
 
 /* ------------------------------------------------------------------- main */
@@ -528,10 +518,6 @@
     z-index: 60; transform: translateX(calc(-100% - 16px)); transition: transform .25s ease;
   }
   .ug-rw.is-drawer .ug-rw-side { transform: none; }
-  .ug-rw.is-folded .ug-rw-side { width: 272px; }
-  .ug-rw.is-folded .rw-word, .ug-rw.is-folded .rw-tag, .ug-rw.is-folded .rw-nav-i .rw-lab { display: initial; }
-  .ug-rw.is-folded .rw-nav { align-items: stretch; padding: 16px 12px 150px; }
-  .ug-rw.is-folded .rw-nav-i { width: 100%; height: auto; padding: 10px 14px; justify-content: flex-start; }
   .rw-fold { display: none; }
   .rw-scrim { position: fixed; inset: 0; z-index: 55; background: rgba(2,6,23,.7); display: none; }
   .ug-rw.is-drawer .rw-scrim { display: block; }
@@ -2618,19 +2604,6 @@ html[data-portal="resident"] .ug-map .ug-map-warn { background: rgba(255,255,255
 .rw-acct-out .rw-lab { display: none; }
 .rw-acct-out:hover { background: #fff; color: var(--rw-red); }
 .rw-acct-out svg { width: 16px; height: 16px; }
-/* minimized: the account shrinks to the avatar above the sign-out icon */
-.ug-rw.is-folded .rw-nav { padding-bottom: 20px; }
-.ug-rw.is-folded .rw-nav-sep { margin: 8px 6px; width: 32px; }
-.ug-rw.is-folded .rw-acct { margin: 0 12px 16px; flex-direction: column; padding: 6px 4px; }
-.ug-rw.is-folded .rw-acct-t { display: none; }
-.ug-rw.is-folded .rw-acct-me { flex: none; padding: 0; }
-@media (max-width: 1279px) {
-  .ug-rw.is-folded .rw-nav { padding-bottom: 20px; }
-  .ug-rw.is-folded .rw-nav-sep { margin: 10px 14px; width: auto; }
-  .ug-rw.is-folded .rw-acct { flex-direction: row; padding: 6px; }
-  .ug-rw.is-folded .rw-acct-t { display: flex; }
-  .ug-rw.is-folded .rw-acct-me { flex: 1; padding: 4px; }
-}
 @media (max-width: 767px) { .rw-tip--phone { display: inline-flex; } }
 
 /* ------------------------------------------- phone header: title, no tabs
@@ -2649,12 +2622,6 @@ html[data-portal="resident"] .ug-map .ug-map-warn { background: rgba(255,255,255
 .ug-rw-side .rw-nav { gap: 4px; padding-left: 12px; padding-right: 12px; }
 .ug-rw-side .rw-nav-i { min-height: 46px; gap: 12px; padding: 12px 16px; font-size: 15px; border-radius: 16px; }
 .ug-rw-side .rw-nav-i svg { width: 20px; height: 20px; }
-.ug-rw.is-folded .ug-rw-side .rw-nav-i { width: 48px; height: 48px; min-height: 0; padding: 0; }
-.ug-rw.is-folded .ug-rw-side .rw-nav-i svg { width: 20px; height: 20px; }
-@media (max-width: 1279px) {
-  .ug-rw.is-folded .ug-rw-side .rw-nav-i { width: 100%; height: auto; min-height: 46px; padding: 12px 16px; }
-  .ug-rw.is-folded .ug-rw-side .rw-nav-i svg { width: 20px; height: 20px; }
-}
 /* the list fades out just above the account card instead of cutting off */
 /* and fades in under the divider at the top, so rows scrolling up melt away
    instead of being sliced off; the fade sits inside the list's top padding,
@@ -2677,4 +2644,37 @@ html[data-portal="resident"] .ug-map .ug-map-warn { background: rgba(255,255,255
 @media (min-width: 1280px) {
   .ug-rw-shell { background: #fff; }
   .ug-rw-side { box-shadow: 0 8px 14px -8px rgba(127,29,29,.22); }
+}
+
+/* desktop: closed, the sidebar is a rail of icons; on hover, keyboard focus or
+   when pinned it opens and the page moves over (js/rail.js, as in the other
+   portals). Icons stay in the same place either way. The pin is always in view
+   so a touch screen can open it. Narrower screens keep the drawer. */
+@media (min-width: 1280px) {
+  .ug-rw-side { transition: width .26s cubic-bezier(.2, .8, .2, 1); }
+  .ug-rw-side .rw-brand-btn { max-width: 100%; }
+  .ug-rw-side :is(.rw-word, .rw-tag) { white-space: nowrap; }
+  .ug-rw-side .rw-nav-i { overflow: hidden; }
+  .ug-rw-side .rw-nav-i .rw-lab { white-space: nowrap; }
+  .ug-rw-side :is(.rw-word, .rw-tag, .rw-nav-i .rw-lab, .rw-acct-t) { transition: opacity .18s .06s; }
+  .ug-rw-side .rw-railpin { flex: none; width: 30px; height: 30px; padding: 0; transition: background .2s, color .2s; }
+  .ug-rw-side .rw-railpin svg { width: 15px; height: 15px; transform: rotate(35deg); transition: transform .2s; }
+  .ug-rw-side.is-pinned .rw-railpin { background: #fff; border-color: #fff; color: var(--rw-red); }
+  .ug-rw-side.is-pinned .rw-railpin svg { transform: none; }
+  .ug-rw-side :is(.rw-railpin, .rw-nav-i, .rw-brand-btn, .rw-acct-me, .rw-acct-out):focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+  .ug-rw-side .rw-nav-i.is-on:focus-visible { outline-color: var(--rw-red); outline-offset: -4px; }
+
+  .ug-rw-side:not(.is-pinned):is(.is-shut, :not(.is-hover):not(:has(:focus-visible))) { width: 80px; }
+  .ug-rw-side:not(.is-pinned):is(.is-shut, :not(.is-hover):not(:has(:focus-visible))) :is(.rw-word, .rw-tag, .rw-nav-i .rw-lab) { opacity: 0; transition: opacity .1s; }
+  .ug-rw-side:not(.is-pinned):is(.is-shut, :not(.is-hover):not(:has(:focus-visible))) .rw-fold { justify-content: center; padding: 0; }
+  .ug-rw-side:not(.is-pinned):is(.is-shut, :not(.is-hover):not(:has(:focus-visible))) .rw-fold::before { display: none; }
+  .ug-rw-side:not(.is-pinned):is(.is-shut, :not(.is-hover):not(:has(:focus-visible))) .rw-nav { scrollbar-width: none; }
+  .ug-rw-side:not(.is-pinned):is(.is-shut, :not(.is-hover):not(:has(:focus-visible))) .rw-nav::-webkit-scrollbar { display: none; }
+  .ug-rw-side:not(.is-pinned):is(.is-shut, :not(.is-hover):not(:has(:focus-visible))) .rw-nav-i .rw-count { position: absolute; top: 9px; left: 32px; width: 9px; height: 9px; padding: 0; font-size: 0; background: #fff; box-shadow: 0 0 0 2px var(--rw-red); }
+  .ug-rw-side:not(.is-pinned):is(.is-shut, :not(.is-hover):not(:has(:focus-visible))) .rw-acct { flex-direction: column; gap: 4px; }
+  .ug-rw-side:not(.is-pinned):is(.is-shut, :not(.is-hover):not(:has(:focus-visible))) .rw-acct-t { display: none; }
+  .ug-rw-side:not(.is-pinned):is(.is-shut, :not(.is-hover):not(:has(:focus-visible))) .rw-acct-me { flex: none; padding: 2px; }
+}
+@media (min-width: 1280px) and (prefers-reduced-motion: reduce) {
+  .ug-rw-side, .ug-rw-side * { transition: none !important; }
 }
