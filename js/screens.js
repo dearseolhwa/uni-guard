@@ -1782,7 +1782,7 @@ const UG_SCREENS = (() => {
       pageHead(T('title.dashboard'), T('dashboard.subtitle') + ' ' + U.DATA.city + '.',
         '<button class="ug-btn ug-btn--ghost ug-btn--sm"' + A('nav', attr({ route: 'analytics' })) + '>' + I('layers', 15) + 'Analytics</button>' +
         /* only LGU / LDRRMC may declare (RPC declare_emergency, migration 009) */
-        (st.session && st.session.role === 'lgu_ldrrmc'
+        (st.session && st.session.role === 'lgu_ldrrmc' && !st.session.superAdmin
           ? '<button class="ug-btn ug-btn--danger"' + A('declare') + '>' + I('alert', 16) + esc(T('dashboard.declareEmergency')) + '</button>'
           : '')) +
       replacementQueue(st, 5) + escalationBanner +

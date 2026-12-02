@@ -3462,7 +3462,10 @@
     'analytics-export-csv': () => UG_EXPORTS.run('analytics-export-csv'),
 
     declare: async () => {
-      if (!requireRole(['lgu_ldrrmc'])) { toast(T('error.permission'), 'warning'); return; }
+      if (!requireRole(['lgu_ldrrmc']) || isSuperAdmin()) {
+        toast('Only LDRRMO duty staff may declare emergencies. Super Admin can monitor the declaration and its records.', 'warning');
+        return;
+      }
       if (S.declaring) return;
       const owner = S.session;
       S.declaring = true;

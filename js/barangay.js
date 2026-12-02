@@ -317,7 +317,7 @@ const UG_BRGY = (() => {
           '<button class="bg-btn bg-btn--an"' + A('nav', attr({ route: 'analytics' })) + '>' + I('layers', 14) + '<span class="bg-an-t">' + (V.lgu ? 'Analytics' : 'Barangay Analytics') + '</span>' +
             '<small class="bg-an-s">Trends, response times and hotspots</small>' + '<i class="bg-an-c">' + I('chevron', 16) + '</i></button>' +
           /* declaring an emergency is the LGU's (RPC declare_emergency, migration 009) */
-          (V.lgu ? '<button class="bg-btn bg-btn--solid bg-btn--emergency"' + A('declare') + '>' + I('alert', 14) + 'Declare Emergency</button>'
+          (V.lgu && !V.sup ? '<button class="bg-btn bg-btn--solid bg-btn--emergency"' + A('declare') + '>' + I('alert', 14) + 'Declare Emergency</button>'
             : '<button class="bg-btn bg-btn--solid bg-btn--queue"' + A('nav', attr({ route: 'incidents' })) + '>' + I('alert', 14) + 'Incident Queue</button>') +
         '</div></div>' +
 

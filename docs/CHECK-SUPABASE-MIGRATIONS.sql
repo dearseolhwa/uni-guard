@@ -271,7 +271,17 @@ with checks(sort_order, migration, installed, evidence) as (
       to_regprocedure('public.list_resolved_sos(text,timestamptz,uuid)') is not null
       and exists (select 1 from pg_proc where oid=to_regprocedure('public.ug_unanswered_sweep()')
         and position('is_super_admin' in prosrc)>0),
-      'Resolved SOS archive and staff-only unanswered reminders')
+      'Resolved SOS archive and staff-only unanswered reminders'),
+    (102, '102_super_admin_oversight_role_boundaries.sql',
+      exists (select 1 from pg_policies where schemaname='public' and tablename='responders'
+        and policyname='responders_write' and with_check like '%is_mdrrmo_duty_staff%')
+      and exists (select 1 from pg_policies where schemaname='public' and tablename='responders'
+        and policyname='responders_read' and qual like '%is_lgu%')
+      and exists (select 1 from pg_proc where oid=to_regprocedure('public.declare_emergency_once(uuid,text,text)')
+        and position('Only LDRRMO duty staff may declare emergencies' in prosrc)>0)
+      and exists (select 1 from pg_proc where oid=to_regprocedure('public.ug_unanswered_sweep()')
+        and position('Oversight only:' in prosrc)>0),
+      'Super Admin retains full record visibility; operational actions stay with duty staff')
 )
 select migration,
        case when installed then 'INSTALLED' else 'MISSING' end as status,
@@ -401,47 +411,54 @@ with current_state as (
         and tgname='sos_sync_shared_close' and tgenabled in ('O','A')) as has_100,
     to_regprocedure('public.list_resolved_sos(text,timestamptz,uuid)') is not null
       and exists (select 1 from pg_proc where oid=to_regprocedure('public.ug_unanswered_sweep()')
-        and position('is_super_admin' in prosrc)>0) as has_101
+        and position('is_super_admin' in prosrc)>0) as has_101,
+    exists (select 1 from pg_policies where schemaname='public' and tablename='responders'
+      and policyname='responders_write' and with_check like '%is_mdrrmo_duty_staff%')
+      and exists (select 1 from pg_proc where oid=to_regprocedure('public.declare_emergency_once(uuid,text,text)')
+        and position('Only LDRRMO duty staff may declare emergencies' in prosrc)>0)
+      and exists (select 1 from pg_proc where oid=to_regprocedure('public.ug_unanswered_sweep()')
+        and position('Oversight only:' in prosrc)>0) as has_102
 )
 select case
   when has_067 and not has_relief_foundation then 'STOP: relief security or publication evidence is missing. Review the listed relief milestones.'
   when not has_067 then 'STOP: the database is behind 067 or has gaps. Share the full results before applying the update.'
   when not has_045 then 'STOP: the Super Admin improvements from 045 are missing. Review the full milestone results.'
-  when not has_068 then 'NEXT: apply 068, then continue in filename order through 101.'
-  when not has_069 then 'NEXT: apply 069, then continue in filename order through 101.'
-  when not has_070 then 'NEXT: apply 070, then continue in filename order through 101.'
-  when not has_071 then 'NEXT: apply 071, then continue in filename order through 101.'
-  when not has_072 then 'NEXT: apply 072, then continue in filename order through 101.'
-  when not has_073 then 'NEXT: apply 073, then continue in filename order through 101.'
-  when not has_074 then 'NEXT: apply 074, then 075 through 101.'
+  when not has_068 then 'NEXT: apply 068, then continue in filename order through 102.'
+  when not has_069 then 'NEXT: apply 069, then continue in filename order through 102.'
+  when not has_070 then 'NEXT: apply 070, then continue in filename order through 102.'
+  when not has_071 then 'NEXT: apply 071, then continue in filename order through 102.'
+  when not has_072 then 'NEXT: apply 072, then continue in filename order through 102.'
+  when not has_073 then 'NEXT: apply 073, then continue in filename order through 102.'
+  when not has_074 then 'NEXT: apply 074, then 075 through 102.'
   when not has_074_protection then 'STOP: stock write permissions or Realtime publication are incomplete. Review migration 074.'
-  when not has_075 then 'READY: apply 075 through 101.'
-  when not has_076 then 'READY: apply 076 through 101.'
-  when not has_077 then 'READY: apply 077 through 101.'
-  when not has_078 then 'READY: apply 078 through 101.'
-  when not has_079 then 'READY: apply 079 through 101.'
-  when not has_080 then 'READY: apply 080 through 101.'
-  when not has_081 then 'READY: apply 081 through 101.'
-  when not has_082 then 'READY: apply 082 through 101.'
-  when not has_083 then 'READY: apply 083 through 101.'
-  when not has_084 then 'READY: apply 084 through 101.'
-  when not has_085 then 'READY: apply 085 through 101.'
-  when not has_086 then 'READY: apply 086 through 101.'
-  when not has_087 then 'READY: apply 087 through 101.'
-  when not has_088 then 'READY: apply 088 through 101.'
-  when not has_089 then 'READY: apply 089 through 101.'
-  when not has_090 then 'READY: apply 090 through 101.'
-  when not has_091 then 'READY: apply 091 through 101.'
-  when not has_092 then 'READY: apply 092 through 101.'
-  when not has_093 then 'READY: apply 093 through 101.'
-  when not has_094 then 'READY: apply 094 through 101.'
-  when not has_095 then 'READY: apply 095 through 101.'
-  when not has_096 then 'READY: apply 096, then continue with 098 through 101.'
-  when not has_098 then 'READY: apply 098 through 101.'
-  when not has_099 then 'READY: apply 099 through 101.'
-  when not has_100 then 'READY: apply 100 through 101.'
-  when not has_101 then 'READY: apply 101.'
-  else 'CURRENT: schema features through 101 are installed.'
+  when not has_075 then 'READY: apply 075 through 102.'
+  when not has_076 then 'READY: apply 076 through 102.'
+  when not has_077 then 'READY: apply 077 through 102.'
+  when not has_078 then 'READY: apply 078 through 102.'
+  when not has_079 then 'READY: apply 079 through 102.'
+  when not has_080 then 'READY: apply 080 through 102.'
+  when not has_081 then 'READY: apply 081 through 102.'
+  when not has_082 then 'READY: apply 082 through 102.'
+  when not has_083 then 'READY: apply 083 through 102.'
+  when not has_084 then 'READY: apply 084 through 102.'
+  when not has_085 then 'READY: apply 085 through 102.'
+  when not has_086 then 'READY: apply 086 through 102.'
+  when not has_087 then 'READY: apply 087 through 102.'
+  when not has_088 then 'READY: apply 088 through 102.'
+  when not has_089 then 'READY: apply 089 through 102.'
+  when not has_090 then 'READY: apply 090 through 102.'
+  when not has_091 then 'READY: apply 091 through 102.'
+  when not has_092 then 'READY: apply 092 through 102.'
+  when not has_093 then 'READY: apply 093 through 102.'
+  when not has_094 then 'READY: apply 094 through 102.'
+  when not has_095 then 'READY: apply 095 through 102.'
+  when not has_096 then 'READY: apply 096, then continue with 098 through 102.'
+  when not has_098 then 'READY: apply 098 through 102.'
+  when not has_099 then 'READY: apply 099 through 102.'
+  when not has_100 then 'READY: apply 100 through 102.'
+  when not has_101 then 'READY: apply 101 through 102.'
+  when not has_102 then 'READY: apply 102.'
+  else 'CURRENT: schema features through 102 are installed.'
 end as recommendation
 from current_state;
 
