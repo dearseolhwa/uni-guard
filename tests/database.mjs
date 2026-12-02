@@ -116,7 +116,7 @@ try {
   await db.exec(await readMigration('094_realtime_hotlines.sql'));
   await db.exec(await readMigration('095_realtime_full_sync.sql'));
   await db.exec(await readMigration('096_profile_guard_and_silent_sa_sos.sql'));
-  for (const file of files.filter((name) => /^09[89]_|^10[012]_/.test(name))) await db.exec(await readMigration(file));
+  for (const file of files.filter((name) => /^09[89]_|^10[0123]_/.test(name))) await db.exec(await readMigration(file));
   console.log('PASS Fresh migration chain, legacy hazard and road records, staged help requests and escalation replay.');
   const checkerResults = await db.exec(checkerSql);
   const milestones = checkerResults.find((result) => result.rows?.some((row) => row.migration === '076_super_admin_notifications.sql'))?.rows || [];
