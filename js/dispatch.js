@@ -2404,7 +2404,8 @@ const UG_DISPATCH = (function () {
         } catch (e) { app().toast(e.message, 'warning'); return; }
       }
       if (disp) { openDispatch(disp.id); return; }
-      if (n?.type === 'hazard_confirmed') app().toast(n.body, 'warning');
+      if (n?.type === 'sos_unit_awareness') app().toast(n.body || 'SOS awareness only. Wait for LDRRMO assignment before dispatching.', 'warning');
+      else if (n?.type === 'hazard_confirmed') app().toast(n.body, 'warning');
       else if (d.report) app().toast('That dispatch is no longer assigned to your unit', 'info');
       app().render();
     },
