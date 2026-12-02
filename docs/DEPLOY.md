@@ -13,6 +13,25 @@ plain HTML, CSS and classic scripts.
 HTTPS is required, not optional: service workers, geolocation and web push are all
 restricted to secure origins. `localhost` is treated as secure for testing.
 
+### Super Admin oversight boundaries (migration 102)
+
+After migrating through 101, apply
+[102_super_admin_oversight_role_boundaries.sql](../migrations/102_super_admin_oversight_role_boundaries.sql).
+It **does not remove** the Super Admin's global read access to SOS, incidents,
+dispatch status, responders, relief history, audit trails, damage assessments,
+situation reports, or PDF/Excel/CSV exports. The Super Admin still manages
+accounts, role assignments, units, and hotlines. It prevents an oversight-only
+account from editing the field responder roster or issuing an emergency
+declaration (including via either legacy or retry-safe RPC); LDRRMO duty staff
+remain responsible for those actions. Overdue reports appear in the Super
+Admin's notification history as **oversight only**, while actionable reminders
+go to duty staff and the relevant barangay.
+
+Run [the migration checker](CHECK-SUPABASE-MIGRATIONS.sql) and confirm it says
+**CURRENT: schema features through 102 are installed.** Publish static build
+**2026-12-02.4** afterward. The GitHub push alone does not apply the SQL to
+Supabase.
+
 ## Shared SOS and audit fixes upgrade
 
 Run the [migration checker](CHECK-SUPABASE-MIGRATIONS.sql) in the Supabase SQL

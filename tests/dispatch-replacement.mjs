@@ -141,6 +141,18 @@ export async function verifyRoles(db) {
   await assert.rejects(runAs(official,
     "insert into public.responders(name,barangay_id) values ('Invalid fixture responder',$1)", [other.id]), {code:'42501'});
   assert.deepEqual(await runAs(official, 'select id from public.responders where id=$1', [foreignResponder.id]), []);
+  assert.deepEqual(await runAs(superAdmin, 'select id from public.responders where id=$1', [foreignResponder.id]), [{id:foreignResponder.id}]);
+  await assert.rejects(runAs(superAdmin,
+    "insert into public.responders(name,barangay_id) values ('Admin must not allocate responders',$1)", [locality.id]), {code:'42501'});
+  const [dutyResponder] = await runAs(lgu,
+    "insert into public.responders(name,barangay_id) values ('Duty fixture responder',$1) returning id", [locality.id]);
+  assert.ok(dutyResponder.id);
+  await assert.rejects(runAs(superAdmin,
+    "select public.declare_emergency_once($1,'Test emergency','fixture')", [randomUUID()]), {code:'42501'});
+  await assert.rejects(runAs(superAdmin,
+    "select public.declare_emergency('Test emergency','fixture')"), {code:'42501'});
+  assert.equal((await runAs(superAdmin, 'select public.is_mdrrmo_duty_staff() as ok'))[0].ok,false);
+  assert.equal((await runAs(lgu, 'select public.is_mdrrmo_duty_staff() as ok'))[0].ok,true);
   const assign = (actor, reportId, responderId) => value(actor,
     'select public.assign_responder($1,$2) as value', [reportId,responderId]);
   await assert.rejects(assign(otherOfficial, noGPS.report_id, foreignResponder.id), {code:'42501'});
@@ -373,6 +385,11 @@ export async function verifyRoles(db) {
     (user_id, barangay_id, barangay, status, kind, created_at)
     values ($1,$2,$3,'sent','fire',now()-interval '20 minutes') returning id`,
     [citizen.id,locality.id,locality.name]);
+  await db.exec('alter table public.reports disable trigger user');
+  const overdueReport = await first(
+    "insert into public.reports(hazard_type,description,barangay_id,barangay,status,created_at) values ('Flood','Overdue oversight fixture',$1,$2,'reported',now()-interval '70 minutes') returning id",
+    [locality.id,locality.name]);
+  await db.exec('alter table public.reports enable trigger user');
   await db.exec('select public.ug_unanswered_sweep()');
   const reminders = (await query(`select user_id, tone from public.notifications where sos_id=$1
     and type='sos' and (title like 'Still waiting %' or title like 'UNANSWERED 15 MIN %') order by tone`, [waiting.id])).rows;
@@ -380,6 +397,11 @@ export async function verifyRoles(db) {
   assert.deepEqual(reminders.filter(row => row.user_id === official.id).map(row => row.tone), ['warning']);
   assert.ok(reminders.every(row => row.user_id !== superAdmin.id && row.user_id !== otherOfficial.id));
   assert.ok(await first("select id from public.audit_log where entity_id=$1 and action='sos.unanswered_escalated'", [waiting.id]));
+  const overdueNotices = (await query("select user_id,title,body from public.notifications where report_id=$1 and type='report_status'",[overdueReport.id])).rows;
+  assert.ok(overdueNotices.some(n=>n.user_id===lgu.id && /Verify or reject/.test(n.body)));
+  assert.ok(overdueNotices.some(n=>n.user_id===official.id && /Verify or reject/.test(n.body)));
+  assert.ok(overdueNotices.some(n=>n.user_id===superAdmin.id && /Oversight only:/.test(n.body) && !/Verify or reject/.test(n.body)));
+  assert.ok(overdueNotices.every(n=>n.user_id!==otherOfficial.id));
 
   await query(`insert into public.sos_log
     (user_id, profile_name, barangay_id, barangay, status, kind, created_at)
@@ -397,6 +419,22 @@ export async function verifyRoles(db) {
   assert.deepEqual(await runAs(otherCitizen, archive, ['Archive fixture',null,null]), []);
   assert.deepEqual(await runAs(bfp.member, archive, ['Archive fixture',null,null]), []);
   console.log('PASS Archived SOS pagination preserves scope and tied timestamps, and unanswered reminders reach eligible duty staff only.');
+
+  // Super Admin can review and export documents and audit activity from every
+  // barangay without acquiring operational responder permissions.
+  const docs = [];
+  for (const area of [locality, other]) {
+    const assessment = await first("insert into public.damage_assessments(barangay_id,barangay,event_name) values ($1,$2,'Oversight fixture') returning id",[area.id,area.name]);
+    const situation = await first("insert into public.situation_reports(barangay_id,barangay,event_name) values ($1,$2,'Oversight fixture') returning id",[area.id,area.name]);
+    docs.push({assessment:assessment.id,situation:situation.id});
+  }
+  assert.equal((await runAs(superAdmin, "select id from public.damage_assessments where event_name='Oversight fixture'")).length,2);
+  assert.equal((await runAs(superAdmin, "select id from public.situation_reports where event_name='Oversight fixture'")).length,2);
+  assert.equal((await runAs(official, "select id from public.damage_assessments where event_name='Oversight fixture'")).length,1);
+  assert.equal((await runAs(official, "select id from public.situation_reports where event_name='Oversight fixture'")).length,1);
+  assert.equal((await runAs(superAdmin, 'select id from public.reports where id=$1',[overdueReport.id])).length,1);
+  assert.ok((await runAs(superAdmin, 'select id from public.audit_log_with_actor limit 1')).length>0);
+  console.log('PASS Super Admin can inspect all documents and records without duty-staff dispatch or roster privileges.');
 
   await db.exec('drop schema net cascade');
   console.log('PASS Assigned BFP, PNP, rescue and ambulance staff can open reports and receive queued alerts. Staffless units are skipped, verified hazards reach BFP, and no-GPS SOS leaves no fake coordinates or ETA.');

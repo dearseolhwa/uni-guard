@@ -74,6 +74,10 @@ async function roleSweep(browser, app) {
               return {route: UG_APP.S.route, rendered: root.innerText.trim().length > 50, broken};
             }, route);
             assert.deepEqual(result, {route, rendered: true, broken: []}, [role, tier, type, route, mobile].join(' '));
+            if (tier === 'super_admin' && route === 'dashboard') {
+              assert.equal(await page.locator('button[data-act="declare"]').count(), 0,
+                'Super Admin operations monitoring must not show emergency declaration action');
+            }
             checks++;
           }
           if (tier !== 'super_admin') {
