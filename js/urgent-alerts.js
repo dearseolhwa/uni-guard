@@ -137,7 +137,6 @@ const UG_URGENT = (function () {
   }
 
   function fire(advisory) {
-    if (window.UG_APP?.S.session?.superAdmin) return;
     if (current && current.advisory.id === advisory?.id) {
       current.advisory.expires_at = advisory.expires_at ?? current.advisory.expires_at;
       clearTimeout(expiryTimer);

@@ -213,42 +213,44 @@ with checks(sort_order, migration, installed, evidence) as (
       exists (select 1 from pg_constraint where conrelid=to_regclass('public.emergency_delivery')
               and conname='emergency_delivery_kind_check' and pg_get_constraintdef(oid) like '%relief_low_stock%'),
       'Normal-priority push queue for relief stock notifications'),
-    (89, '089_super_admin_monitoring.sql',
-      to_regprocedure('public.admin_incident_records(text,text,timestamptz,uuid)') is not null and
-      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.sos_log') and tgname='sos_record_super_admin_notice' and tgenabled in ('O','A')) and
-      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.reports') and tgname='incident_record_super_admin_notice' and tgenabled in ('O','A')) and
-      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.notifications') and tgname='notifications_skip_super_admin_duty' and tgenabled in ('O','A')),
-      'Super Admin incident history and oversight notifications'),
-    (90, '090_resident_ack_notifications.sql',
+    (89, '089_resident_ack_notifications.sql',
       exists (select 1 from pg_trigger where tgrelid=to_regclass('public.report_dispatches')
               and tgname='report_dispatches_notify_reporter' and tgenabled in ('O','A')),
       'Residents told when a team acknowledges; old SOS stop asking for receipts'),
-    (91, '091_dispatch_track_points.sql',
+    (90, '090_dispatch_track_points.sql',
       to_regclass('public.dispatch_track_points') is not null and
       exists (select 1 from pg_trigger where tgrelid=to_regclass('public.report_dispatches')
               and tgname='report_dispatches_track_point' and tgenabled in ('O','A')),
       'Responding team trails recorded for the tracking maps'),
-    (92, '092_sos_location_fallback.sql',
+    (91, '091_sos_location_fallback.sql',
       to_regprocedure('public.update_sos_location(uuid,double precision,double precision,double precision,text)') is not null and
       to_regprocedure('public.set_my_home(text,text,double precision,double precision)') is not null,
       'SOS location fallback: landmark, registered home and later updates'),
-    (93, '093_super_admin_sos_read_only.sql',
+    (92, '092_super_admin_sos_read_only.sql',
       exists (select 1 from pg_proc where oid = to_regprocedure('public.update_sos_status(uuid,text)')
               and position('Super Admin follows them' in prosrc) > 0),
       'Duty officers answer SOS; the Super Admin follows them'),
-    (94, '094_lgu_hotline_management.sql',
+    (93, '093_lgu_hotline_management.sql',
       exists (select 1 from pg_policies where schemaname='public' and tablename='emergency_hotlines'
-              and policyname='hotlines_write' and qual in ('is_lgu()', 'public.is_lgu()')
-              and with_check in ('is_lgu()', 'public.is_lgu()')),
-      'LGU staff can manage the official hotline directory'),
-    (95, '095_sos_dispatch_unit_notice.sql',
-      to_regprocedure('public.notify_sos_dispatch_unit(uuid,uuid)') is not null and
-      to_regclass('public.notifications_sos_unit_notice_once') is not null,
-      'LDRRMO can notify a selected unit about an SOS without an active dispatch'),
-    (96, '096_barangay_responder_assignment.sql',
-      exists (select 1 from pg_proc where oid = to_regprocedure('public.assign_responder(uuid,uuid)')
-              and position('Choose a responder from the incident barangay' in prosrc) > 0),
-      'Barangay responder rosters and assignments are scoped to the incident barangay')
+              and policyname='hotlines_write' and qual like '%is_lgu%'),
+      'LGU staff manage the official hotline directory directly'),
+    (94, '094_realtime_hotlines.sql',
+      exists (select 1 from pg_publication_tables where pubname='supabase_realtime'
+              and schemaname='public' and tablename='emergency_hotlines'),
+      'Official hotlines published to Realtime for live sync across portals'),
+    (95, '095_realtime_full_sync.sql',
+      (select count(*)=8 from pg_publication_tables where pubname='supabase_realtime'
+       and schemaname='public' and tablename in (
+         'dispatch_units','unit_requests','dispatch_help_requests',
+         'damage_assessments','situation_reports','audit_log','profiles','alert_acknowledgments'
+       )),
+      'Dispatch units, requests, assessments, situation reports, audit, profiles and alert receipts published to Realtime'),
+    (96, '096_profile_guard_and_silent_sa_sos.sql',
+      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.profiles')
+              and tgname='profiles_guard_fields' and not tgisinternal and tgenabled in ('O','A')) and
+      exists (select 1 from pg_proc where oid=to_regprocedure('public.queue_emergency_delivery()')
+              and position('is_super_admin' in prosrc)>0),
+      'Active profiles_guard_fields anti-escalation trigger and silent SOS for Super Admin')
 )
 select migration,
        case when installed then 'INSTALLED' else 'MISSING' end as status,
@@ -344,26 +346,28 @@ with current_state as (
               and tgname='notifications_queue_relief_stock_push' and tgenabled in ('O','A')) and
       exists (select 1 from pg_constraint where conrelid=to_regclass('public.emergency_delivery')
               and conname='emergency_delivery_kind_check' and pg_get_constraintdef(oid) like '%relief_low_stock%') as has_088,
-    to_regprocedure('public.admin_incident_records(text,text,timestamptz,uuid)') is not null and
-      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.sos_log') and tgname='sos_record_super_admin_notice' and tgenabled in ('O','A')) and
-      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.reports') and tgname='incident_record_super_admin_notice' and tgenabled in ('O','A')) and
-      exists (select 1 from pg_trigger where tgrelid=to_regclass('public.notifications') and tgname='notifications_skip_super_admin_duty' and tgenabled in ('O','A')) as has_089,
     exists (select 1 from pg_trigger where tgrelid=to_regclass('public.report_dispatches')
-              and tgname='report_dispatches_notify_reporter' and tgenabled in ('O','A')) as has_090,
+              and tgname='report_dispatches_notify_reporter' and tgenabled in ('O','A')) as has_089,
     to_regclass('public.dispatch_track_points') is not null and
       exists (select 1 from pg_trigger where tgrelid=to_regclass('public.report_dispatches')
-              and tgname='report_dispatches_track_point' and tgenabled in ('O','A')) as has_091,
+              and tgname='report_dispatches_track_point' and tgenabled in ('O','A')) as has_090,
     to_regprocedure('public.update_sos_location(uuid,double precision,double precision,double precision,text)') is not null and
-      to_regprocedure('public.set_my_home(text,text,double precision,double precision)') is not null as has_092,
+      to_regprocedure('public.set_my_home(text,text,double precision,double precision)') is not null as has_091,
     exists (select 1 from pg_proc where oid = to_regprocedure('public.update_sos_status(uuid,text)')
-            and position('Super Admin follows them' in prosrc) > 0) as has_093,
+            and position('Super Admin follows them' in prosrc) > 0) as has_092,
     exists (select 1 from pg_policies where schemaname='public' and tablename='emergency_hotlines'
-            and policyname='hotlines_write' and qual in ('is_lgu()', 'public.is_lgu()')
-            and with_check in ('is_lgu()', 'public.is_lgu()')) as has_094,
-    to_regprocedure('public.notify_sos_dispatch_unit(uuid,uuid)') is not null and
-      to_regclass('public.notifications_sos_unit_notice_once') is not null as has_095,
-    exists (select 1 from pg_proc where oid = to_regprocedure('public.assign_responder(uuid,uuid)')
-              and position('Choose a responder from the incident barangay' in prosrc) > 0) as has_096
+            and policyname='hotlines_write' and qual like '%is_lgu%') as has_093,
+    exists (select 1 from pg_publication_tables where pubname='supabase_realtime'
+            and schemaname='public' and tablename='emergency_hotlines') as has_094,
+    (select count(*)=8 from pg_publication_tables where pubname='supabase_realtime'
+     and schemaname='public' and tablename in (
+       'dispatch_units','unit_requests','dispatch_help_requests',
+       'damage_assessments','situation_reports','audit_log','profiles','alert_acknowledgments'
+     )) as has_095,
+    exists (select 1 from pg_trigger where tgrelid=to_regclass('public.profiles')
+            and tgname='profiles_guard_fields' and not tgisinternal and tgenabled in ('O','A')) and
+      exists (select 1 from pg_proc where oid=to_regprocedure('public.queue_emergency_delivery()')
+              and position('is_super_admin' in prosrc)>0) as has_096
 )
 select case
   when has_067 and not has_relief_foundation then 'STOP: relief security or publication evidence is missing. Review the listed relief milestones.'

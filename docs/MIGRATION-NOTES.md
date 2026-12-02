@@ -249,9 +249,9 @@ managed with a CLI ledger, check the actual schema before relying on the stored
 045 version. The checker reports the Super Admin activity log view as evidence.
 Missing earlier features need to be reconciled before continuing.
 
-## 090 · Resident acknowledgement notices; finished SOS stop asking for receipts
+## 089 · Resident acknowledgement notices; finished SOS stop asking for receipts
 
-Apply after 089 (safe to re-run).
+Apply after 088 (safe to re-run).
 
 - **Residents hear every step:** a trigger on `report_dispatches` tells the
   reporter when a unit **acknowledges** their report or SOS and when it is
@@ -262,11 +262,12 @@ Apply after 089 (safe to re-run).
   receipts. An SOS nobody has acknowledged still stays pending until someone
   does (069's rule is unchanged).
 
-Verify this migration with its milestone in `docs/CHECK-SUPABASE-MIGRATIONS.sql`.
+Check with `docs/CHECK-SUPABASE-MIGRATIONS.sql` (expects "CURRENT: schema
+features through 089 are installed.").
 
-## 091 · Responding team trails
+## 090 · Responding team trails
 
-Apply after 090 (safe to re-run).
+Apply after 089 (safe to re-run).
 
 `update_dispatch_location()` keeps only a team's latest position. A trigger on
 `report_dispatches` now also stores every new shared position in
@@ -276,14 +277,15 @@ Rows are written only by the trigger. Anyone who can read the dispatch (duty
 staff, the unit, and the resident who sent the report or SOS) can read its
 trail. The table is added to the Realtime publication.
 
-Without 091 the maps still show each team's car at its latest position, with
+Without 090 the maps still show each team's car at its latest position, with
 no trail.
 
-Verify this migration with its milestone in `docs/CHECK-SUPABASE-MIGRATIONS.sql`.
+Check with `docs/CHECK-SUPABASE-MIGRATIONS.sql` (expects "CURRENT: schema
+features through 090 are installed.").
 
-## 092 · SOS without live location: landmark, registered home, later updates
+## 091 · SOS without live location: landmark, registered home, later updates
 
-Apply after 091 (safe to re-run).
+Apply after 090 (safe to re-run).
 
 An SOS always sends at once. Responders go to the best place known, in this
 order: live GPS, a landmark added later, the sender's registered home (pin,
@@ -304,11 +306,12 @@ the words.
   follow (a new `sos_location` case in `guard_report_edit`), and the
   officials, the units on the report and the sender are notified.
 
-Verify this migration with its milestone in `docs/CHECK-SUPABASE-MIGRATIONS.sql`.
+Check with `docs/CHECK-SUPABASE-MIGRATIONS.sql` (expects "CURRENT: schema
+features through 091 are installed.").
 
-## 093 · The Super Admin follows SOS; duty officers answer them
+## 092 · The Super Admin follows SOS; duty officers answer them
 
-Apply after 092 (safe to re-run).
+Apply after 091 (safe to re-run).
 
 Acknowledging and resolving an SOS is the duty officers' work (the barangay
 officials of the SOS's barangay and the LDRRMO staff). The Super Admin still
@@ -319,12 +322,7 @@ sees every SOS (log, maps, notifications) but:
 - `update_sos_status()` refuses the Super Admin ("Duty officers acknowledge and
   resolve SOS…"). It is otherwise 069's function, unchanged.
 
-Receipts a Super Admin gave before 093 stay on record.
+Receipts a Super Admin gave before 092 stay on record.
 
-Verify this migration with its milestone in `docs/CHECK-SUPABASE-MIGRATIONS.sql`.
-
-
-## 094 · LGU hotline management
-
-Apply after 093. LGU staff can edit the official hotline directory directly.
-Barangay officials still submit changes for Super Admin review.
+Check with `docs/CHECK-SUPABASE-MIGRATIONS.sql` (expects "CURRENT: schema
+features through 092 are installed.").

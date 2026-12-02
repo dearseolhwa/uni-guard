@@ -267,7 +267,12 @@ const UG_AUTH = (function () {
         '</div><span>' + esc(pw.label) + '</span></div>'
       : '<div class="ug-help">Use at least 8 characters, mixing letters, numbers and a symbol.</div>';
 
+    const backTop = '<button type="button" class="ua-back" data-act="auth-go" data-to="signin">' +
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>' +
+      '<span>Back to Sign In</span></button>';
+
     const body =
+      backTop +
       '<div class="ug-auth-2col">' +
         field('lastName', 'Last Name', { value: f.lastName, ph: 'Dela Cruz', ac: 'family-name' }) +
         field('firstName', 'First Name', { value: f.firstName, ph: 'Juan', ac: 'given-name' }) +
@@ -279,7 +284,7 @@ const UG_AUTH = (function () {
         error: a.phoneError || ''
       }) +
       selectField('barangay_id', 'Barangay', barangays, f.barangay_id, 'Select your barangay so your reports can be routed to the appropriate response team.') +
-      /* where responders go if an SOS is sent with location off (migration 092) */
+      /* where responders go if an SOS is sent with location off (migration 091) */
       field('homeAddress', 'Home Address', { value: f.homeAddress, ph: 'House no., street, purok', ac: 'street-address', icon: 'pin',
         help: 'If you send an SOS with location off, responders go here.' }) +
       field('homeLandmark', 'Nearby Landmark (optional)', { value: f.homeLandmark, ph: 'For example: blue gate beside the chapel' }) +
@@ -297,10 +302,11 @@ const UG_AUTH = (function () {
         '<span>I have read and consent to the <a href="privacy.html" target="_blank" rel="noopener">Privacy Notice</a> and to the processing of my personal data under the Data Privacy Act of 2012.</span>' +
       '</label>' +
       '<button type="submit" class="ug-btn ug-btn--signal ug-btn--block' + (a.loading ? ' is-disabled' : '') + '" data-act="signup"' +
-        (a.loading ? ' disabled' : '') + '>' + I('plus', 16) + (a.loading ? 'Creating account...' : 'Create Account') + '</button>';
+        (a.loading ? ' disabled' : '') + '>' + I('plus', 16) + (a.loading ? 'Creating account...' : 'Create Account') + '</button>' +
+      '<div class="ua3-or"><span>Already have an account?</span></div>' +
+      '<button type="button" class="ug-btn ua3-alt2" data-act="auth-go" data-to="signin">Back to Sign In</button>';
 
-    const foot = '<p class="ua-staffnote"><b>Officials, LDRRMO staff and response units:</b> your account is issued by the Lingayen LDRRMO administrator. Check your email for the invitation.</p>' +
-      '<button type="button" class="ug-auth-link" data-act="auth-go" data-to="signin">Back to Sign In</button>';
+    const foot = '<p class="ua-staffnote"><b>Officials, LDRRMO staff and response units:</b> your account is issued by the Lingayen LDRRMO administrator. Check your email for the invitation.</p>';
     return shell(a, 'Create Resident Account', 'New account', 'Resident accounts are created here. Official and LGU access is issued by your LGU administrator.', body, foot);
   }
 
@@ -319,12 +325,16 @@ const UG_AUTH = (function () {
 
   function forgot(a) {
     const f = a.form || {};
+    const backTop = '<button type="button" class="ua-back" data-act="auth-go" data-to="signin">' +
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>' +
+      '<span>Back to Sign In</span></button>';
     const body =
+      backTop +
       field('email', 'Email Address', { type: 'email', value: f.email, ph: 'name@example.ph', ac: 'email', icon: 'mail' }) +
       '<button type="submit" class="ug-btn ug-btn--signal ug-btn--block' + (a.loading ? ' is-disabled' : '') + '" data-act="forgot"' +
         (a.loading ? ' disabled' : '') + '>' + I('megaphone', 16) + (a.loading ? 'Sending...' : 'Send Reset Link') + '</button>' +
       '<div class="ug-help" style="margin-top:12px;text-align:center">We send a link that lets you choose a new password. The link expires in 60 minutes.</div>';
-    const foot = '<button type="button" class="ug-auth-link" data-act="auth-go" data-to="signin">Back to Sign In</button>';
+    const foot = '<button type="button" class="ug-btn ua3-alt2" data-act="auth-go" data-to="signin">Back to Sign In</button>';
     return shell(a, 'Reset Password', 'Account recovery', 'Enter the email on your account and we will send a reset link.', body, foot);
   }
 

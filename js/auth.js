@@ -32,7 +32,7 @@ const Auth = (function () {
       dispatch_unit_id: p.dispatch_unit_id || null,
       unit_role: p.unit_role || '',
       is_super_admin: p.role === 'lgu_ldrrmc' && p.is_super_admin === true,
-      /* where responders go when an SOS has no live location (migration 092) */
+      /* where responders go when an SOS has no live location (migration 091) */
       home_address: p.home_address || '',
       home_landmark: p.home_landmark || '',
       home_lat: typeof p.home_lat === 'number' ? p.home_lat : null,
@@ -252,7 +252,7 @@ const Auth = (function () {
         /* metadata is convenience only; the database trigger forces role citizen */
         data: { full_name: input.fullName, phone: input.phone, barangay: input.barangay,
           /* the home address and optional pin: where responders go when an
-             SOS has no live location (migration 092 handle_new_user) */
+             SOS has no live location (migration 091 handle_new_user) */
           home_address: input.homeAddress || '', home_landmark: input.homeLandmark || '',
           home_lat: input.homeLat == null ? '' : String(input.homeLat), home_lng: input.homeLng == null ? '' : String(input.homeLng) }
       }

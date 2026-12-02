@@ -148,12 +148,12 @@ const UG = (() => {
       { id:'EC-05', name:'Pangasinan National High School',       brgy:'Poblacion',         status:'open',   occ:210, cap:400, note:'Pet-friendly area available', lat:16.031292, lng:120.230322, facilities:['Classrooms','Pet-friendly area','Cots','Generator'], contact_person:'School DRRM Coordinator', contact_phone:'(075) 632-2344' },
     ],
     hotlines: [
-      { agency:'Lingayen LDRRMO',           number:'(075) 632-2222',   scope:UG_GEO.PLACE.areaAll,  type:'emergency' },
-      { agency:'Bureau of Fire Protection', number:'(075) 632-2333',   scope:'Fire and rescue',    type:'emergency' },
-      { agency:'PNP Lingayen',              number:'0998-598-5391',    scope:'Police assistance',  type:'emergency' },
-      { agency:'Philippine Coast Guard',    number:'(075) 542-6377',   scope:'Coastal rescue',     type:'emergency' },
-      { agency:'Philippine Red Cross Pangasinan Chapter', number:'(075) 522-2133', scope:'Medical and relief', type:'medical' },
-      { agency:'Poblacion Barangay Desk',   number:'0917-408-2210',    scope:'Barangay hotline',  type:'barangay' },
+      { id:'hl-1', agency:'Lingayen LDRRMO',           number:'(075) 632-2222',   scope:UG_GEO.PLACE.areaAll,  type:'emergency' },
+      { id:'hl-2', agency:'Bureau of Fire Protection', number:'(075) 632-2333',   scope:'Fire and rescue',    type:'emergency' },
+      { id:'hl-3', agency:'PNP Lingayen',              number:'0998-598-5391',    scope:'Police assistance',  type:'emergency' },
+      { id:'hl-4', agency:'Philippine Coast Guard',    number:'(075) 542-6377',   scope:'Coastal rescue',     type:'emergency' },
+      { id:'hl-5', agency:'Philippine Red Cross Pangasinan Chapter', number:'(075) 522-2133', scope:'Medical and relief', type:'medical' },
+      { id:'hl-6', agency:'Poblacion Barangay Desk',   number:'0917-408-2210',    scope:'Barangay hotline',  type:'barangay' },
     ],
     notifications: [
       { title:'Emergency: Flood Warning',          body:'Pangapisan North and Pangapisan Sur residents: prepare to move to higher ground.', time:'12m ago', tone:'emergency', icon:'alert', unread:true },
@@ -2111,7 +2111,7 @@ const UG_SCREENS = (() => {
     const brgyFilterUi = isLGUq
       ? '<label class="inc-sel">' + I('pin', 14) +
           '<select data-field="incBrgyFilter" aria-label="Filter incidents by barangay">' +
-            '<option value="All"' + (bf === 'All' ? ' selected' : '') + '>All barangays (' + U.DATA.incidents.length + ')</option>' +
+            '<option value="All"' + (bf === 'All' ? ' selected' : '') + '>All barangays</option>' +
             U.DATA.barangays.map(b => '<option value="' + esc(b) + '"' + (bf === b ? ' selected' : '') + '>' + esc(b) + ' (' + (brgyCounts[b] || 0) + ')</option>').join('') +
           '</select></label>' +
           (bf !== 'All' ? '<button class="inc-clear"' + A('inc-brgy-clear') + ' aria-label="Clear barangay filter">' + I('x', 12) + '</button>' : '')
@@ -2121,7 +2121,7 @@ const UG_SCREENS = (() => {
     const hazardFilterUi =
       '<label class="inc-sel">' + I('layers', 14) +
         '<select data-field="incHazardFilter" aria-label="Filter incidents by hazard type">' +
-          '<option value="All"' + (hf === 'All' ? ' selected' : '') + '>All hazard types (' + inBrgy.length + ')</option>' +
+          '<option value="All"' + (hf === 'All' ? ' selected' : '') + '>All hazards</option>' +
           UG_HAZARDS.LIST.map(h => '<option value="' + esc(h.key) + '"' + (hf === h.key ? ' selected' : '') + '>' + esc(h.label) + ' (' + (hazCounts[h.key] || 0) + ')</option>').join('') +
         '</select></label>' +
         (hf !== 'All' ? '<button class="inc-clear"' + A('inc-hazard-clear') + ' aria-label="Clear hazard filter">' + I('x', 12) + '</button>' : '');
@@ -2219,10 +2219,9 @@ const UG_SCREENS = (() => {
 
   /* ---- incident detail (feature 4 + 5) ---- */
   function dIncident(st){
-    const backRoute = isSuperAdminSession(st) && st.incidentBackRoute === 'admin-home' ? 'admin-home' : 'incidents';
     const i = st.openId ? Repo.findReport(st.openId) : U.DATA.incidents[0];
     if (!i) return '<div class="ug-empty"><p>This incident is unavailable.</p><button class="ug-btn"' +
-      A('nav', attr({ route: backRoute })) + '>Back</button></div>';
+      A('nav', attr({ route: 'incidents' })) + '>Back to incidents</button></div>';
     const corr = st.corr[i.id] != null ? st.corr[i.id] : i.corr;
     const status = (corr >= 3 && i.status === 'reported') ? 'verified' : i.status;
     /* escalation badges for the detail header */
@@ -2249,7 +2248,7 @@ const UG_SCREENS = (() => {
     return '<div class="ug-col" style="gap:14px">' +
       '<div class="ug-rowf ug-between ug-wrap" style="gap:12px;align-items:flex-start">' +
         '<div class="ug-rowf ug-gap12" style="gap:12px;align-items:flex-start">' +
-          '<button class="ug-btn ug-btn--ghost ug-btn--icon" aria-label="Back"' + A('nav', attr({ route: backRoute })) + '>' +
+          '<button class="ug-btn ug-btn--ghost ug-btn--icon" aria-label="Back"' + A('nav', attr({ route: 'incidents' })) + '>' +
             '<span style="transform:rotate(180deg);display:flex">' + I('chevron', 16) + '</span></button>' +
           '<div><div class="ug-rowf ug-gap8" style="gap:8px">' + U.sevBadge(i.sev) + U.stageBadge(status) +
             '<span class="ug-badge ug-badge--id">' + esc(i.id) + '</span>' + escBadges + '</div>' +
@@ -2324,13 +2323,13 @@ const UG_SCREENS = (() => {
           (i.is_sos ? '' : '<div class="ug-card"><div class="ug-card-h"><h3>Crowd Corroboration</h3>' +
             U.badge(corr >= 3 ? 'resolved' : 'warning', corr + ' of 3') + '</div>' +
             '<div class="ug-card-b ug-col" style="gap:10px">' + U.corrMeter(corr, i.status) +
-            (!isSuperAdminSession(st) && !i.mine && !['resolved', 'rejected'].includes(i.status) && !st.corrDone?.[i.uuid || i.id]
+            (!i.mine && !['resolved', 'rejected'].includes(i.status) && !st.corrDone?.[i.uuid || i.id]
               ? '<button class="ug-btn ug-btn--sm ug-btn--ghost"' + A('confirm-corr', attr({ id: i.uuid || i.id })) +
                 (st.corrBusy ? ' disabled' : '') + '>' + I('plus', 14) + 'Log Corroboration</button>' : '') + '</div></div>') +
           '<div class="ug-card"><div class="ug-card-h"><h3>Assignment</h3></div><div class="ug-card-b ug-col" style="gap:11px">' +
             [['Barangay scope', i.brgy], ['Assigned units', i.units ? i.units + ' deployed' : 'None Yet'], ['Priority', U.SEV[i.sev].label]]
               .map(x => '<div class="ug-rowf ug-between" style="gap:10px;font-size:12px"><span class="ug-dim">' + esc(x[0]) + '</span><span style="font-weight:600">' + esc(x[1]) + '</span></div>').join('') +
-          (!isSuperAdminSession(st) && typeof UG_ADMIN !== 'undefined' ? '<div class="ug-hr" style="margin:12px 0"></div>' + UG_ADMIN.assignmentPanel(st, i) : '') +
+          (typeof UG_ADMIN !== 'undefined' ? '<div class="ug-hr" style="margin:12px 0"></div>' + UG_ADMIN.assignmentPanel(st, i) : '') +
           '</div></div>' +
         '</div>' +
       '</div>' +
@@ -2645,6 +2644,20 @@ const UG_SCREENS = (() => {
                 '<button class="' + (scope === 'all' ? 'is-on' : '') + '"' + A('shelter-scope', attr({ v: 'all' })) + '>All</button>' +
                 '<button class="' + (scope === 'mine' ? 'is-on' : '') + '"' + A('shelter-scope', attr({ v: 'mine' })) + '>' + esc(myBrgy || 'My barangay') + '</button></div>'
             : '') +
+          /* phones: the status as one dropdown beside the search (the
+             segmented control below is hidden there); same look as the
+             incident filters (.inc-dd) */
+          (() => {
+            const opts = [['all', 'All shelters', scoped.length], ['open', 'Open', counts[0][1]], ['full', 'Full', counts[1][1]], ['closed', 'Closed', counts[2][1]]];
+            const cur = opts.find((o) => o[0] === f) || opts[0];
+            return '<div class="ug-wmore inc-dd sc-dd">' +
+              '<button class="inc-dd-btn"' + A('toggle-more') + ' aria-haspopup="listbox" aria-label="Filter shelters by status">' +
+                '<span>' + esc(cur[1]) + '</span><b>' + cur[2] + '</b>' + I('chevdn', 16) + '</button>' +
+              '<div class="inc-dd-panel" data-more-panel hidden role="listbox">' + opts.map((o) =>
+                '<button role="option" class="' + (o[0] === f ? 'is-on' : '') + '"' + A('center-filter', attr({ v: o[0] })) + '>' +
+                  '<span>' + esc(o[1]) + '</span><b>' + o[2] + '</b>' + (o[0] === f ? I('check', 14) : '') + '</button>').join('') +
+              '</div></div>';
+          })() +
           '<div class="sc-seg sc-seg--sm sc-status">' +
             [['all', 'All', scoped.length], ['open', 'Open', counts[0][1]], ['full', 'Full', counts[1][1]], ['closed', 'Closed', counts[2][1]]]
               .map(c => '<button class="' + (f === c[0] ? 'is-on' : '') + '"' + A('center-filter', attr({ v: c[0] })) + '>' + c[1] + ' <em>' + c[2] + '</em></button>').join('') +
@@ -2720,7 +2733,7 @@ const UG_SCREENS = (() => {
      Management and Super Admin Approval) ----
        · Super Admin: Add / Edit / Delete directly (with confirmation dialogs),
          plus a "Pending Change Requests" queue at the top.
-       · LGU staff: Add / Edit / Delete directly too (migration 094).
+       · LGU staff: Add / Edit / Delete directly too (migration 093).
        · Barangay Official: Call + "Request Change" button. No direct
          Edit / Delete. Submitting a request opens a form modal that captures
          the action (add / edit / delete), the current data, the proposed
@@ -2731,7 +2744,7 @@ const UG_SCREENS = (() => {
     const isLgu = !!(st.session && st.session.role === 'lgu_ldrrmc');
     const isOfficial = !!(st.session && st.session.role === 'barangay_official');
     /* LGU staff (the Super Admin included) manage the directory directly
-       (migration 094); barangay officials still request changes */
+       (migration 093); barangay officials still request changes */
     const canManage = isLgu;
     const canRequest = isOfficial;
     const pending = (UG.DATA.changeRequests || []).filter((r) => r.target_table === 'emergency_hotlines' && r.status === 'pending');
@@ -3281,7 +3294,7 @@ const UG_SCREENS = (() => {
       case 'advisory-detail': return mAdvisoryDetail(st);
       case 'centers': return dCenters(st);
       case 'hotlines': return dHotlines(st);
-      case 'analytics': return dAnalytics(st);
+      case 'analytics': return typeof UG_SAR !== 'undefined' ? UG_SAR.page('analytics', st, () => dAnalytics(st)) : dAnalytics(st);
       case 'relief': return UG_RELIEF.dRelief(st);
       case 'relief-verify': return UG_RELIEF.mReliefVerify(st);
       case 'roadwork': return UG_ROADWORK.dRoadwork(st);
@@ -3321,7 +3334,8 @@ const UG_SCREENS = (() => {
       case 'response-team': return (typeof UG_ADMIN !== 'undefined' && UG_ADMIN.responseTeam) ? UG_ADMIN.responseTeam(st) : dDashboard(st);
       case 'dispatch-units': return (typeof UG_ADMIN !== 'undefined' && UG_ADMIN.dispatchUnits) ? UG_ADMIN.dispatchUnits(st) : dDashboard(st);
       case 'settings': return (typeof UG_SETTINGS !== 'undefined') ? UG_SETTINGS.dSettings(st) : dDashboard(st);
-      case 'reporting': return (typeof UG_REPORTING !== 'undefined') ? UG_REPORTING.dReporting(st) : dDashboard(st);
+      case 'reporting': return typeof UG_REPORTING === 'undefined' ? dDashboard(st)
+        : typeof UG_SAR !== 'undefined' ? UG_SAR.page('reporting', st, () => UG_REPORTING.dReporting(st)) : UG_REPORTING.dReporting(st);
       /* the same two-column Offline Readiness page residents get on a wide screen
          (the phone layout squeezed into one narrow column looked unfinished) */
       case 'offline': return (typeof UG_WEB !== 'undefined' && UG_WEB.cwOffline) ? UG_WEB.cwOffline(st)

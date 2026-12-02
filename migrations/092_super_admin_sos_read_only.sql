@@ -1,7 +1,7 @@
 -- =============================================================================
---  UniGuard · 093 · The Super Admin follows SOS; duty officers answer them
+--  UniGuard · 092 · The Super Admin follows SOS; duty officers answer them
 -- =============================================================================
---  Run after 092.
+--  Run after 091.
 --
 --  Acknowledging and resolving an SOS is the duty officers' work: the
 --  barangay officials of the SOS's barangay and the LDRRMO staff. The Super
@@ -16,7 +16,7 @@
 -- =============================================================================
 begin;
 
--- 090's list, without the Super Admin
+-- 089's list, without the Super Admin
 create or replace function public.list_pending_sos_receipts()
 returns setof public.sos_log language sql stable security definer set search_path = public as $$
   select s.* from public.sos_log s

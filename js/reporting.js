@@ -928,6 +928,25 @@ const UG_REPORTING = (function () {
       if (k === 'incidentId') loadIncidentExtras(el.value);
       rerender();
     });
+    /* Live Realtime sync for Reports & Documentation: reloads damage
+       assessments and issued situation reports when another officer saves or
+       validates one, without interrupting an active form or modal. */
+    let rpRtTimer = null;
+    document.addEventListener('ug:realtime', (ev) => {
+      const tbl = ev.detail && ev.detail.table;
+      if (tbl !== 'damage_assessments' && tbl !== 'situation_reports') return;
+      const s = S();
+      if (!s.session || s.route !== 'reporting') return;
+      if (document.querySelector('.ug-modal')) return;
+      const ae = document.activeElement;
+      if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+      clearTimeout(rpRtTimer);
+      rpRtTimer = setTimeout(() => {
+        rpRtTimer = null;
+        if (S().route !== 'reporting') return;
+        loadRoute().then(rerender).catch(() => {});
+      }, 500);
+    });
   }
 
   return { dReporting, actions, loadRoute, reset, state, sitrepSections, incidentSections, dnaSections, sampleRows };

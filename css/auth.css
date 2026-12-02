@@ -491,6 +491,15 @@
 .ua4.ua-still .ua4-motion { transition: none !important; }
 .ua-staffnote { margin: 0 0 10px; font-size: 12.5px; line-height: 1.55; color: #8B8B93; }
 .ua-staffnote b { color: #52525B; }
+.ua-back {
+  display: inline-flex; align-items: center; align-self: flex-start; width: auto !important; gap: 6px; margin: 0 0 16px; padding: 7px 14px 7px 10px;
+  min-height: 34px; border-radius: 999px; border: 1px solid #E4E4E7; background: #FAFAFA;
+  color: #18181B; font: 600 13px/1 var(--ug-font, inherit); cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.ua-back:hover { background: #F4F4F5; border-color: #D4D4D8; }
+.ua-back:focus-visible { outline: 2px solid #991B1B; outline-offset: 2px; }
+.ua-back svg { flex: none; }
 
 /* Barangay picker in the new sign-up (desktop .ua4 + phone .ug-auth3) */
 :is(.ua4, .ug-auth3) .ug-combo { position: relative; }

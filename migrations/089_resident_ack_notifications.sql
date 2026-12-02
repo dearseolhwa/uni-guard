@@ -1,7 +1,7 @@
 -- =============================================================================
---  UniGuard · 090 · Resident acknowledgement notices; old SOS stop nagging
+--  UniGuard · 089 · Resident acknowledgement notices; old SOS stop nagging
 -- =============================================================================
---  Run after 089.
+--  Run after 088.
 --
 --  dispatch_respond() (073) notifies the reporter from "on scene" onwards, and
 --  fanout_dispatch() (084) when a team is sent. The two steps in between, a

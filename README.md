@@ -4,6 +4,8 @@ Unified Disaster Risk Reduction and Management System for LGU / LDRRMC coordinat
 built on Supabase. The interface, class names and copy come from the approved design
 prototype; everything behind them is now a working system.
 
+**Latest update:** [December 1, 2026 changes](README-CHANGES-2026-12-01.md)
+
 ---
 
 ## Phase status

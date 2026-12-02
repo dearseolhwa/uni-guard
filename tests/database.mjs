@@ -47,10 +47,22 @@ try {
     if (version === '031') {
       await db.exec("insert into public.road_status(road_name,status) values ('Fixture Road','caution')");
     }
-    if (version >= '081' && version <= '096') {
-      const expected = version === '096' ? 'READY: apply 096.' : `READY: apply ${version} through 096.`;
-      assert.equal(recommendation(await db.exec(checkerSql)), expected);
-    }
+    if (version === '081') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 081 through 096.');
+    if (version === '082') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 082 through 096.');
+    if (version === '083') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 083 through 096.');
+    if (version === '084') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 084 through 096.');
+    if (version === '085') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 085 through 096.');
+    if (version === '086') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 086 through 096.');
+    if (version === '087') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 087 through 096.');
+    if (version === '088') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 088 through 096.');
+    if (version === '089') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 089 through 096.');
+    if (version === '090') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 090 through 096.');
+    if (version === '091') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 091 through 096.');
+    if (version === '092') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 092 through 096.');
+    if (version === '093') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 093 through 096.');
+    if (version === '094') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 094 through 096.');
+    if (version === '095') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 095 through 096.');
+    if (version === '096') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 096.');
     try { await db.exec(await readMigration(file)); }
     catch (error) { throw Error(file + ': ' + error.message, { cause: error }); }
     if (version === '010') {
@@ -92,14 +104,14 @@ try {
   await db.exec(await readMigration('086_relief_supply_units.sql'));
   await db.exec(await readMigration('087_relief_equipment_audit.sql'));
   await db.exec(await readMigration('088_relief_stock_push.sql'));
-  await db.exec(await readMigration('089_super_admin_monitoring.sql'));
-  await db.exec(await readMigration('090_resident_ack_notifications.sql'));
-  await db.exec(await readMigration('091_dispatch_track_points.sql'));
-  await db.exec(await readMigration('092_sos_location_fallback.sql'));
-  await db.exec(await readMigration('093_super_admin_sos_read_only.sql'));
-  await db.exec(await readMigration('094_lgu_hotline_management.sql'));
-  await db.exec(await readMigration('095_sos_dispatch_unit_notice.sql'));
-  await db.exec(await readMigration('096_barangay_responder_assignment.sql'));
+  await db.exec(await readMigration('089_resident_ack_notifications.sql'));
+  await db.exec(await readMigration('090_dispatch_track_points.sql'));
+  await db.exec(await readMigration('091_sos_location_fallback.sql'));
+  await db.exec(await readMigration('092_super_admin_sos_read_only.sql'));
+  await db.exec(await readMigration('093_lgu_hotline_management.sql'));
+  await db.exec(await readMigration('094_realtime_hotlines.sql'));
+  await db.exec(await readMigration('095_realtime_full_sync.sql'));
+  await db.exec(await readMigration('096_profile_guard_and_silent_sa_sos.sql'));
   console.log('PASS Fresh migration chain, legacy hazard and road records, staged help requests and escalation replay.');
   const checkerResults = await db.exec(checkerSql);
   const milestones = checkerResults.find((result) => result.rows?.some((row) => row.migration === '076_super_admin_notifications.sql'))?.rows || [];

@@ -27,6 +27,14 @@ body:has(.ug-sa) { background: #E4E6EE !important; }
 .ug-sa *, .ug-sa *::before, .ug-sa *::after { box-sizing: border-box; }
 .ug-sa button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: inherit; }
 .ug-sa button:disabled { cursor: not-allowed; }
+.ug-sa .ug-note2 .n2-go { padding: 0 14px; border: 1px solid rgba(138,90,0,.22); background: rgba(255,255,255,.85); color: #8A5A00; font-size: 12px; font-weight: 600; }
+.ug-sa .ug-note2 .n2-go:hover { background: #fff; }
+@media (max-width: 640px) {
+  .ug-sa .ug-note2 .n2-go:not(.n2-go--q) { border: 0; background: #92400E; color: #fff; font-size: 13px; }
+  .ug-sa .ug-note2 .n2-go:not(.n2-go--q):hover { background: #78350F; }
+  .ug-sa .sa-cal-nav { min-width: 36px; min-height: 36px; }
+  .ug-sa .sa-cal-b--act { min-height: 36px; padding: 0 14px; }
+}
 .ug-sa h1, .ug-sa h2, .ug-sa h3, .ug-sa p, .ug-sa ul { margin: 0; padding: 0; }
 .ug-sa ul { list-style: none; }
 .ug-sa svg { max-width: none; }
@@ -259,6 +267,10 @@ body:has(.ug-sa) { background: #E4E6EE !important; }
 .ug-sa .sa-cal-b--act:hover { background: #E5E5E5; }
 .ug-sa .sa-open-log { height: 48px; border-radius: 999px; background: linear-gradient(to right, #F6C445, #F2A50F); color: #fff !important; font-size: 14px; font-weight: 700;
   display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-shadow: 0 12px 24px -12px rgba(242,165,15,.9); }
+/* phones: as wide as its label, centred in the card */
+@media (max-width: 767.98px) {
+  .ug-sa .sa-open-log { align-self: center; width: auto; max-width: 100%; justify-content: center; gap: 10px; padding: 0 24px; white-space: nowrap; }
+}
 
 /* ------------------------------------------------------------- menus */
 .ug-sa .sa-menu { position: relative; }
@@ -330,8 +342,10 @@ body:has(.ug-sa) { background: #E4E6EE !important; }
 .ug-sa .sa-acc-who { min-width: 0; display: flex; align-items: center; gap: 12px; }
 .ug-sa .sa-av { width: 36px; height: 36px; border-radius: 999px; background: #F4F4F5; color: #8A5A00; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
 .ug-sa .sa-av--lg { width: 44px; height: 44px; }
-.ug-sa .sa-acc-name { display: block; font-size: 13px; font-weight: 600; color: #262626; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ug-sa .sa-disabled-tag { margin-left: 8px; font-size: 11px; font-weight: 700; color: #DC2626; }
+/* a long name is shortened; the DISABLED tag never is, it moves under the name */
+.ug-sa .sa-acc-name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; font-size: 13px; font-weight: 600; color: #262626; }
+.ug-sa .sa-acc-nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ug-sa .sa-disabled-tag { flex: none; font-size: 11px; font-weight: 700; color: #DC2626; }
 .ug-sa .sa-acc-mail { display: block; font-size: 11px; color: #A3A3A3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ug-sa .sa-pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; }
 .ug-sa .sa-pill--res { background: #FDECEC; color: #991B1B; }
@@ -424,6 +438,7 @@ body:has(.ug-sa) { background: #E4E6EE !important; }
 .ug-sa .sa-more-hint { color: #A3A3A3; font-weight: 400; }
 /* "More filters" stays on one line; on a narrow screen the hint is shortened */
 .ug-sa .sa-more-sum { max-width: 100%; white-space: nowrap; }
+.ug-sa .sa-more-n { display: none; }
 .ug-sa .sa-more-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ug-sa .sa-more-sum .sa-i { transition: transform .15s; }
 .ug-sa .sa-more-grid { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -445,6 +460,17 @@ body:has(.ug-sa) { background: #E4E6EE !important; }
 .ug-sa .sa-pager-b { display: flex; gap: 8px; }
 .ug-sa .sa-pager-b button { height: 36px; padding: 0 16px; border-radius: 999px; background: #fff; color: #8A5A00; font-size: 12px; font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
 .ug-sa .sa-pager-b button:disabled { opacity: .4; }
+/* Accounts: the foot of the list, Previous and Next at the ends, the page in
+   the exact middle whatever their widths */
+.ug-sa .sa-acc-pager { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid #F0F0F0; }
+.ug-sa .sa-acc-pager button { justify-self: start; height: 40px; padding: 0 14px 0 8px; border-radius: 999px; background: #F5F3EF; color: #8A5A00; font-size: 13px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.ug-sa .sa-acc-pager button:last-child { justify-self: end; padding: 0 8px 0 14px; }
+.ug-sa .sa-acc-pager button:hover:not(:disabled) { background: #ECE7DC; }
+.ug-sa .sa-acc-pager button:disabled { background: none; color: #A3A3A3; cursor: default; }
+.ug-sa .sa-acc-pager span { font-size: 13px; color: #737373; white-space: nowrap; }
+.ug-sa .sa-acc-pager b { font-weight: 700; color: #262626; }
+@media (min-width: 768px) { .ug-sa .sa-acc-pager { padding: 12px 24px; } }
 
 /* ------------------------------------------------------------- console: way back
    The Super Admin's "Main screen" buttons on the LDRRMO console pages
@@ -633,9 +659,303 @@ body:has(.ug-sa) { background: #E4E6EE !important; }
   display: flex; align-items: center; justify-content: center; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .ug-sa .sa-nt, .ug-sa .sa-nt-scrim { animation: none; } }
 
-/* Incident records use the existing activity rows and filters. */
-.ug-sa .sa-record-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
-.ug-sa .sa-record-toolbar h2 { margin: 0; font-size: 18px; }
-.ug-sa .sa-record-toolbar .sa-fin { flex: 1; min-width: min(220px, 100%); }
-.ug-sa .sa-record-row { width: 100%; border: 0; border-bottom: 1px solid #F1E9D8; background: none; color: inherit; font: inherit; text-align: left; }
-.ug-sa .sa-record-row:last-child { border-bottom: 0; }
+/* phones: Accounts and Activity show the title only, no gold band and no
+   description (the Overview hero has no .sa-hero-head and keeps both) */
+@media (max-width: 767.98px) {
+  .ug-sa .sa-hero:has(> .sa-hero-head) { background: none; padding-top: 0; }
+  .ug-sa .sa-hero .sa-hero-head { padding-top: 16px; padding-bottom: 0; }
+  .ug-sa .sa-hero .sa-hero-head p { display: none; }
+  .ug-sa .sa-hero:has(> .sa-hero-head) + .sa-pad { padding-top: 12px; }
+  .ug-sa .sa-main .sa-act-help { display: none; }
+}
+
+/* phones, Accounts: New account is a round icon button beside the title,
+   and Export is a bare icon at the end of the search row. Both buttons come from .sa-acc-acts,
+   placed against the page block, so the rows they sit on have fixed heights. */
+@media (max-width: 767.98px) {
+  .ug-sa .sa-pad:has(> .sa-acc-bar) { position: relative; --acc-x: 16px; }
+  .ug-sa .sa-hero:has(> .sa-hero-head) + .sa-pad:has(> .sa-acc-bar) { padding-top: 20px; }
+  .ug-sa .sa-acc-bar { margin-bottom: 12px; }
+  .ug-sa .sa-acc-bar .sa-acc-acts { display: contents; }
+  /* the words stay in both buttons for screen readers */
+  .ug-sa .sa-acc-bar .sa-btn-new { position: absolute; top: -39px; right: var(--acc-x); width: 44px; height: 44px; padding: 0; gap: 0; font-size: 0; }
+  .ug-sa .sa-acc-bar .sa-btn-new svg { width: 20px; height: 20px; }
+  .ug-sa .sa-acc-bar .sa-menu { position: absolute; top: 24px; right: var(--acc-x); }
+  .ug-sa .sa-acc-bar .sa-export { width: 40px; height: 40px; padding: 0; gap: 0; justify-content: center; border-radius: 12px; background: none; box-shadow: none; font-size: 0; }
+  .ug-sa .sa-acc-bar .sa-export:active { background: rgba(138,90,0,.1); }
+  .ug-sa .sa-acc-bar .sa-export svg { width: 20px; height: 20px; }
+  .ug-sa .sa-acc-bar .sa-export svg + svg { display: none; }
+  .ug-sa .sa-acc-bar .sa-acc-acts .sa-pop--export { top: 100%; left: auto; right: 0; }
+  .ug-sa .sa-acc-bar .sa-search { flex: none; width: calc(100% - 44px); height: 48px; padding: 0 18px; gap: 10px; border: 1px solid #ECE7DC; }
+  .ug-sa .sa-acc-bar .sa-search:focus-within { border-color: #D9920A; box-shadow: 0 0 0 3px rgba(242,165,15,.18); }
+  /* 16px: iPhones zoom the page in when a smaller field is tapped */
+  .ug-sa .sa-acc-bar .sa-search input { font-size: 16px; outline: none; text-overflow: ellipsis; }
+  /* role, then status; a long role name is cut */
+  .ug-sa .sa-acc-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 4px; row-gap: 4px; }
+  .ug-sa .sa-acc-filters .sa-acc-right { display: contents; }
+  .ug-sa .sa-acc-filters .sa-acc-right .sa-seg { grid-column: 2; margin-left: 4px; }
+  .ug-sa .sa-acc-filters .sa-shown { grid-column: 1 / -1; text-align: right; padding-right: 4px; }
+  .ug-sa .sa-acc-filters > .sa-menu { min-width: 0; }
+  .ug-sa .sa-acc-filters .sa-pick { max-width: 100%; white-space: nowrap; }
+  .ug-sa .sa-acc-filters .sa-pick > svg { flex: none; }
+  .ug-sa .sa-acc-filters .sa-pick > * { flex: none; }
+  .ug-sa .sa-acc-filters .sa-pick > .sa-gold { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .ug-sa .sa-acc-filters .sa-seg button { padding: 0 9px; }
+}
+@media (min-width: 640px) and (max-width: 767.98px) {
+  .ug-sa .sa-pad:has(> .sa-acc-bar) { --acc-x: 32px; }
+}
+@media (max-width: 430px) {
+  .ug-sa .sa-acc-filters .sa-pick { gap: 5px; padding: 0 10px 0 12px; }
+  .ug-sa .sa-acc-filters .sa-seg { padding: 4px 3px; gap: 0; }
+  .ug-sa .sa-acc-filters .sa-seg button { padding: 0 7px; }
+}
+/* small phones: the role name alone, without "Role:" (and the count) */
+@media (max-width: 430px) {
+  .ug-sa .sa-acc-filters .sa-pick > .sa-muted:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 374.98px) {
+  .ug-sa .sa-acc-filters .sa-pick > .sa-num { display: none; }
+}
+
+/* phones, Activity: the same structure as Accounts. Refresh beside the title,
+   search with Export (a bare icon) at its end, the date range, then More filters and the count. Refresh and Export come from .sa-act-btns,
+   placed against the page block, so the rows they sit on have fixed heights. */
+@media (max-width: 767.98px) {
+  .ug-sa .sa-pad:has(> .sa-act-bar) { position: relative; --acc-x: 16px; display: flex; flex-direction: column; }
+  .ug-sa .sa-hero:has(> .sa-hero-head) + .sa-pad:has(> .sa-act-bar) { padding-top: 20px; }
+  .ug-sa .sa-pad > .sa-act-filters { order: -2; }
+  .ug-sa .sa-pad > .sa-act-bar { order: -1; }
+
+  /* the words stay in both buttons for screen readers */
+  .ug-sa .sa-act-bar .sa-act-btns { display: contents; }
+  .ug-sa .sa-act-bar .sa-refresh { position: absolute; top: -39px; right: var(--acc-x); width: 44px; height: 44px; padding: 0; gap: 0; justify-content: center; font-size: 0; }
+  .ug-sa .sa-act-bar .sa-refresh svg { width: 18px; height: 18px; }
+  .ug-sa .sa-act-bar .sa-menu { position: absolute; top: 24px; right: var(--acc-x); z-index: 2; }
+  .ug-sa .sa-act-bar .sa-export { width: 40px; height: 40px; padding: 0; gap: 0; justify-content: center; border-radius: 12px; background: none; box-shadow: none; font-size: 0; }
+  .ug-sa .sa-act-bar .sa-export:active { background: rgba(138,90,0,.1); }
+  .ug-sa .sa-act-bar .sa-export svg { width: 20px; height: 20px; }
+  .ug-sa .sa-act-bar .sa-export svg + svg { display: none; }
+
+  /* the controls sit on the page, not in a card of their own */
+  .ug-sa .sa-act-filters { padding: 0; margin-bottom: 0; gap: 0; background: none; box-shadow: none; border: 0; border-radius: 0; overflow: visible; }
+  .ug-sa .sa-act-filters > .sa-fin--wide { order: -1; width: calc(100% - 44px); height: 48px; margin-bottom: 12px; padding: 0 18px 0 44px; border-radius: 999px; border-color: #ECE7DC;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A3A3A3' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") no-repeat 18px 50% / 16px 16px; text-overflow: ellipsis; }
+  .ug-sa .sa-act-filters > .sa-fin--wide:focus { border-color: #D9920A; box-shadow: 0 0 0 3px rgba(242,165,15,.18); }
+  /* 16px: iPhones zoom the page in when a smaller field is tapped */
+  .ug-sa .sa-act-filters .sa-fin { font-size: 16px; }
+  .ug-sa .sa-act-filters .sa-more-grid .sa-fin { background-color: #fff; }
+
+  .ug-sa .sa-act-frow { gap: 0 8px; }
+  .ug-sa .sa-act-frow .sa-presets { flex: 1 0 100%; height: 40px; padding: 4px; background: #fff; border: 0; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .ug-sa .sa-act-frow .sa-presets button { flex: 1 1 auto; height: 32px; padding: 0 6px; font-size: 12px; text-align: center; }
+  .ug-sa .sa-act-frow .sa-fcount { display: none; }
+
+  .ug-sa .sa-more-f { margin-top: 4px; }
+  .ug-sa .sa-more-sum { height: 40px; padding: 0 4px; font-size: 13px; }
+  .ug-sa .sa-more-hint { display: none; }
+  .ug-sa .sa-more-n { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #8A5A00; color: #fff; font-size: 11px; font-weight: 700; }
+  .ug-sa .sa-more-grid { margin: 4px 0 8px; }
+  .ug-sa .sa-act-bar { margin-bottom: 12px; padding: 0 4px; }
+  .ug-sa .sa-act-count { font-size: 11px; line-height: 1.4; }
+}
+@media (min-width: 640px) and (max-width: 767.98px) {
+  .ug-sa .sa-pad:has(> .sa-act-bar) { --acc-x: 32px; }
+}
+
+/* ==================================================== Super Admin analytics
+   and documents (js/superadmin-reports.js), in the console frame. The cards
+   are the shared analytics ones (.an-*, css/staff-pages.css). */
+/* Super Admin / Operations: tabs attached to the top bar, above the page */
+.bg-top:has(+ .sar-scope:not(.is-only)) { border-bottom: 0; padding-bottom: 4px; }
+.sar-scope.is-only { display: none !important; }
+.sar-scope { flex: none; position: relative; z-index: 20; display: flex; gap: 28px; padding: 0 20px; background: #F8F8FA; border-bottom: 1px solid #E2E2E7; }
+.sar-scope button { position: relative; height: 44px; padding: 0 2px; border: 0; background: none; cursor: pointer; font: inherit; font-size: 14.5px; font-weight: 500; color: #5C5346; white-space: nowrap; transition: color .15s; }
+.sar-scope button:hover { color: #3A2A08; }
+.sar-scope button::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: transparent; }
+.sar-scope button:hover::after { background: #E4DCCB; }
+.sar-scope button.is-on { color: #7A4E00; font-weight: 600; }
+.sar-scope button.is-on::after { background: #B9770E; }
+/* the label keeps its bold width, so nothing shifts when it is chosen */
+.sar-scope button::before { content: attr(data-t); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
+.sar-scope button:focus-visible { outline: 2px solid #A16207; outline-offset: -3px; border-radius: 8px; }
+.sar-docs button:focus-visible { outline: 2px solid #A16207; outline-offset: 2px; }
+/* reloading: the figures stay as they are and the Refresh icon turns */
+.sar .sar-refresh.is-busy svg { animation: sa-rotate 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .sar .sar-refresh.is-busy svg { animation: none; } }
+html .bg-top .bg-ibtn.sar-bell { display: none !important; }
+.sar .sar-note { margin: 0; padding: 12px 16px; border-radius: 14px; background: #FFF4DC; color: #6B4500; font-size: 13px; }
+.sar .sar-note.is-bad { background: #FDECEC; color: #A12C2C; }
+.sar button:disabled { opacity: .5; cursor: default; }
+.sar .sar-exp { display: flex; flex-wrap: wrap; gap: 8px; }
+.sar .an-row b em { font-style: normal; font-weight: 400; color: #737373; }
+html .ug-bg.ug-cmd .bg-page .sar.an .an-list .an-bar i { background: #B9770E !important; opacity: 1 !important; }
+
+/* actions per day */
+.sar .sar-plot { display: flex; gap: 10px; height: 200px; }
+.sar .sar-y { display: flex; flex-direction: column; justify-content: space-between; min-width: 20px; text-align: right; }
+.sar .sar-y i { font-style: normal; font-size: 11px; line-height: 1; color: #737373; }
+.sar .sar-bars { flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 2px; border-top: 1px solid #F0F0F0; border-bottom: 1px solid #D9D9DE; }
+.sar .sar-col { position: relative; flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; }
+.sar .sar-col i { display: block; width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: #B9770E; }
+.sar .sar-col:hover { background: #F5F3EF; }
+.sar .sar-col:hover::after { content: attr(data-tip); position: absolute; z-index: 5; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 6px 10px; border-radius: 8px; background: #2E2006; color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none; }
+.sar .sar-col.is-start:hover::after { left: 0; transform: none; }
+.sar .sar-col.is-end:hover::after { left: auto; right: 0; transform: none; }
+.sar .sar-x { display: flex; justify-content: space-between; margin: 8px 0 0 30px; font-size: 12px; color: #737373; }
+.sar .an-card:has(.sar-chart) { overflow: visible; }
+.sar .sar-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sar .sar-chips span { padding: 6px 12px; border-radius: 999px; background: #FFF4DC; color: #6B4500; font-size: 13px; }
+
+/* documents */
+/* three columns at most, fewer before a description would wrap */
+.sar .sar-docs { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(330px, calc((100% - 24px) / 3)), 1fr)); grid-auto-rows: 1fr; gap: 12px; }
+.sar .sar-docs button { display: flex; align-items: center; gap: 14px; padding: 18px; border: 0; border-radius: 20px; background: #fff; cursor: pointer; text-align: left; font: inherit; color: #262626; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.sar .sar-docs button:hover { background: #FBFAF7; }
+.sar .sar-docs button.is-on { background: #FBEBC3; }
+.sar .sar-docs button > span:last-child { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sar .sar-doc-i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; color: #8A5A00; }
+.sar .sar-doc-i svg { width: 22px; height: 22px; }
+/* the outlines fill different shares of their 24 unit box: even them out */
+.sar .sar-docs [data-v="actions"] .sar-doc-i svg { width: 19px; height: 19px; }
+.sar .sar-docs [data-v="changes"] .sar-doc-i svg, .sar .sar-docs [data-v="coverage"] .sar-doc-i svg { width: 24px; height: 24px; }
+.sar .sar-docs .is-on .sar-doc-i { color: #6B4500; }
+.sar .sar-docs .is-on small { color: #66572F; }
+.sar .sar-docs b { font-size: 14px; font-weight: 600; }
+.sar .sar-docs small { font-size: 12px; line-height: 1.35; color: #737373; }
+.sar .sar-kv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: #F0F0F0; }
+.sar .sar-kv div { padding: 16px 28px; background: #fff; display: flex; flex-direction: column; gap: 4px; }
+.sar .sar-kv span { font-size: 12px; color: #737373; }
+.sar .sar-kv b { font-size: 22px; font-weight: 700; color: #262626; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1100px) {
+  .sar .sar-kv { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 767.98px) {
+  .sar-scope { display: none; }
+  .sar .sar-exp { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+  html .ug-bg .bg-page .sar .sar-exp > button { width: auto; margin: 0; padding: 0 6px; justify-content: center; }
+  .sar .sar-refresh span { display: none; }
+  html .ug-bg.ug-cmd .bg-page .sar.an .sar-range .an-range-h { flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: space-between !important; }
+  html .ug-bg.ug-cmd .bg-page .sar.an .sar-range .an-range-h > div:last-child { display: flex !important; width: auto; flex: none; }
+  html .ug-bg.ug-cmd .bg-page .sar.an .sar-exp > button { height: 42px !important; min-height: 42px !important; border: 0 !important; border-radius: 999px !important; background: #F5F3EF !important; color: #6B4500 !important; }
+  html .ug-bg.ug-cmd .bg-page .sar.an .sar-exp > button svg { color: inherit !important; }
+  html .ug-bg .bg-page .sar .sar-refresh { width: 40px; height: 40px; min-height: 0; margin: 0; padding: 0; justify-content: center; background: #F5F3EF !important; color: #6B4500 !important; }
+  .sar .sar-plot { height: 150px; }
+  .sar .sar-docs { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .sar .sar-docs button { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 12px; border-radius: 18px; }
+  .sar .sar-docs b { font-size: 13px; letter-spacing: -.01em; }
+  .sar .sar-docs small { display: none; }
+  .sar .sar-kv div { padding: 12px 18px; }
+}
+
+/* Operations tab (Super Admin only): the top bar and tabs already name the
+   page, so its heading is kept for screen readers only. Its buttons stay:
+   Refresh beside the report types, Export (phones) in the range card. */
+.sar-scope.is-ops ~ .bg-body .bg-page > .ug-col:is(.an, .rp) { position: relative; }
+html .ug-bg .sar-scope.is-ops ~ .bg-body .bg-page > .ug-col:is(.an, .rp) > .ug-phead.ug-rowf.ug-between { position: absolute; z-index: 26; top: 0; right: 0; margin: 0 !important; padding: 0 !important; gap: 0 !important; }
+.sar-scope.is-ops ~ .bg-body .bg-page > .ug-col:is(.an, .rp) > .ug-phead > div:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sar-scope.is-ops ~ .bg-body .bg-page > .ug-col.rp > .ug-phead > div:last-child { height: 69px; display: flex; align-items: center; }
+html .ug-bg .sar-scope.is-ops ~ .bg-body .bg-page > .ug-col.rp > .rp-tabs { margin-right: 120px; }
+@media (max-width: 767.98px) {
+  .sar-scope.is-ops ~ .bg-body .bg-page > .ug-col.rp > .ug-phead > div:last-child { height: 64px; }
+  html .ug-bg .sar-scope.is-ops ~ .bg-body .bg-page > .ug-col.rp > .rp-dd { margin-right: 50px !important; }
+  html .ug-bg .sar-scope.is-ops ~ .bg-body .bg-page > .ug-col.an > .ug-phead.ug-rowf.ug-between { top: 14px; right: 14px; }
+  .sar-scope.is-ops ~ .bg-body .bg-page > .ug-col.an > .an-range .an-range-h { padding-right: 52px; }
+}
+@media (min-width: 768px) and (max-width: 1100px) {
+  html .ug-bg .sar-scope.is-ops ~ .bg-body .bg-page > .ug-col.rp > .rp-tabs { margin-right: 56px; }
+  html .ug-bg .sar-scope.is-ops ~ .bg-body .bg-page > .ug-col.rp > .ug-phead.ug-rowf > div:last-child { height: 90px; }
+  html .ug-bg .sar-scope.is-ops ~ .bg-body .bg-page > .ug-col.rp > .ug-phead .rp-refresh { width: 44px; height: 44px; min-height: 0; padding: 0 !important; gap: 0; justify-content: center; font-size: 0 !important; }
+}
+@media (max-width: 767.98px) {
+  /* the row scrolls sideways elsewhere, which cut the Export menu off */
+  html .ug-bg .sar-scope.is-ops ~ .bg-body .bg-page > .ug-col:is(.an, .rp) > .ug-phead.ug-rowf.ug-between > div:last-child { overflow: visible !important; }
+}
+.ug-col.sar { position: relative; }
+.sar .sar-sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* phones: the two pages of this side */
+.sar-ph { display: none; }
+@media (max-width: 767.98px) {
+  .sar-ph { flex: none; display: flex; position: relative; z-index: 20; background: #F8F8FA; border-bottom: 1px solid #E2E2E7; }
+  .sar-ph button { border: 0; background: none; cursor: pointer; font: inherit; white-space: nowrap; }
+  .bg-top:has(+ .sar-scope.is-only) { border-bottom: 0; padding-bottom: 4px; }
+  .sar-ph-n button { position: relative; flex: 1; height: 44px; font-size: 14px; font-weight: 500; color: #5C5346; }
+  .sar-ph-n button.is-on { font-weight: 600; color: #7A4E00; }
+  .sar-ph-n button.is-on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: #B9770E; }
+  .sar-ph.is-ops button.is-on { color: #262626; }
+  .sar-ph.is-ops button.is-on::after { background: #3F3F46; }
+  .sar-ph button:focus-visible { outline: 2px solid #A16207; outline-offset: -3px; border-radius: 10px; }
+}
+@media (max-width: 359.98px) {
+  :is(.ug-sa .sa-pb, .bg-pbar--sup .bg-pb) b { font-size: 10px !important; letter-spacing: -.02em; }
+}
+
+/* phones: the Super Admin's reports look like the rest of their screen
+   (.ug-sa: Overview, Accounts, Activity), not like the Operations console.
+   Values are those of .sa-frame, .sa-mtop, .sa-mibtn, .sa-card, .sa-presets. */
+@media (max-width: 767.98px) {
+  html .ug-frame.ug-bg.ug-cmd.is-sar { background: #F4F2EE !important; color: #262626; }
+  html .is-sar .bg-top { min-height: 0; padding: calc(6px + env(safe-area-inset-top)) 16px 6px !important; background: #fff !important; border-bottom: 1px solid #EFE7D6 !important; }
+  html .is-sar .bg-top .bg-brand--sup { width: 38px; height: 38px; padding: 0; justify-content: center; border: 1px solid #EFE7D6; background: #fff; box-shadow: 0 4px 14px -8px rgba(58,42,8,.35); }
+  html .is-sar .bg-top .bg-brand-in { width: 100%; height: 100%; padding: 0; justify-content: center; border-radius: 999px; }
+  html .is-sar .bg-top .bg-chip { display: none; }
+  html .is-sar .bg-top .bg-right { gap: 8px; }
+  html .is-sar .bg-top .bg-ibtn { width: 38px; height: 38px; background: #fff; color: #3A2A08 !important; border: 1px solid #EFE7D6; box-shadow: 0 4px 14px -8px rgba(58,42,8,.35); }
+  html .is-sar .bg-top .bg-ibtn.is-on { background: #FFF4DC; }
+  html .is-sar .bg-top .bg-ibtn svg { width: 18px; height: 18px; color: inherit !important; }
+  html .is-sar .bg-top .bg-ibtn.bg-pm-open svg { width: 20px; height: 20px; }
+  html .is-sar .bg-top .ug-nwrap { display: none; }
+  html .is-sar .bg-top .bg-ibtn.sar-bell { display: inline-grid !important; }
+  html .is-sar .bg-top .bg-dot { top: -5px; right: -5px; padding: 0 5px; font-size: 10px; font-weight: 800; background: #C98A0B; box-shadow: 0 0 0 2px #fff; }
+  .is-sar .sar-dot { position: absolute; top: 6px; right: 7px; width: 9px; height: 9px; border-radius: 999px; background: #A3A3A3; box-shadow: 0 0 0 2px #fff; }
+  .is-sar .sar-ph { background: #fff; border-bottom-color: #EFE7D6; }
+  html .is-sar .bg-page { padding: 16px; }
+  html .is-sar .bg-pbar { background: none !important; }
+  html[data-portal="admin"] .is-sar.ug-cmd .bg-pb.is-on .bg-pb-i { box-shadow: 0 0 0 6px #F4F2EE, 0 10px 15px -3px rgba(201,138,11,.45); }
+
+  /* cards */
+  html .ug-bg.is-sar .bg-page .sar :is(.an-card, .an-kpi, .rl-card) { border-radius: 22px !important; box-shadow: 0 20px 40px -28px rgba(58,42,8,.4) !important; }
+  html .ug-bg.is-sar .bg-page .sar .sar-docs button { border-radius: 20px; box-shadow: 0 20px 40px -28px rgba(58,42,8,.4); }
+  html .ug-bg.is-sar .bg-page .sar .an-bar { background: #F1EDE4 !important; }
+
+  /* the date range sits on the page, as Activity's does */
+  html .ug-bg.is-sar .bg-page .sar.an .sar-range { padding: 0 !important; background: none !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible; }
+  html .ug-bg.is-sar .bg-page .sar.an .an-seg { height: 40px; padding: 4px !important; border-radius: 999px !important; background: #fff !important; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  html .ug-bg.is-sar .bg-page .sar.an .an-seg button { height: 32px; border-radius: 999px !important; font-size: 12px !important; font-weight: 600; color: #737373 !important; background: none !important; box-shadow: none !important; }
+  html .ug-bg.is-sar .bg-page .sar.an .an-seg button.is-on { background: #F2B21B !important; color: #fff !important; box-shadow: 0 1px 2px rgba(0,0,0,.05) !important; }
+  html .ug-bg.is-sar .bg-page .sar.an .an-dates label { border-color: #ECE7DC; border-radius: 16px; }
+  html .ug-bg.is-sar .bg-page .sar.an .an-dates.is-on label { border-color: #D9920A; }
+  html .ug-bg.ug-cmd.is-sar .bg-page .sar.an .sar-range .sar-refresh { width: 44px; height: 44px; border: 0 !important; border-radius: 999px; background: #fff !important; color: #8A5A00; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  html .ug-bg.ug-cmd.is-sar .bg-page .sar.an .sar-range .sar-exp > button { background: #fff !important; box-shadow: 0 1px 2px rgba(0,0,0,.05); color: #8A5A00 !important; }
+  html .ug-bg.is-sar .bg-page .sar.an .an-tabs { background: #fff !important; box-shadow: 0 1px 2px rgba(0,0,0,.05) !important; }
+  html .ug-bg.is-sar .bg-page .sar.an .an-tabs button { color: #737373 !important; }
+  html .ug-bg.is-sar .bg-page .sar.an .an-tabs button.is-on { background: #F2B21B !important; color: #fff !important; box-shadow: 0 1px 2px rgba(0,0,0,.05) !important; }
+  html .ug-bg.is-sar .bg-page .sar.an .an-tabs button.is-on b { color: #fff !important; }
+
+  /* and edge to edge between 640 and 767px, as the console is */
+  .ug-sa .sa-wrap { padding: 0; }
+  .ug-sa .sa-frame { border-radius: 0; }
+}
+@media (min-width: 640px) and (max-width: 767.98px) {
+  html .is-sar .bg-page { padding: 16px 32px; }
+}
+/* smallest phones: both Overview buttons fit side by side */
+@media (max-width: 359.98px) {
+  .ug-sa .sa-hero-btns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ug-sa .sa-hero-btns > button { padding: 0 6px; font-size: 12px; gap: 4px; }
+}
+
+/* wider screens: the bell at the top right of the Super Admin's own pages */
+.ug-sa .sa-dbell { display: none; }
+@media (min-width: 768px) {
+  .ug-sa .sa-dbell { position: absolute; z-index: 5; top: 18px; right: 32px; width: 40px; height: 40px; display: grid; place-items: center;
+    border: 1px solid #EFE7D6; border-radius: 999px; background: #fff; color: #3A2A08; cursor: pointer; box-shadow: 0 4px 14px -8px rgba(92,58,10,.5); }
+  .ug-sa .sa-dbell:hover, .ug-sa .sa-dbell.is-on { background: #FFF4DC; }
+  .ug-sa .sa-dbell:focus-visible { outline: 2px solid #7A4E00; outline-offset: 2px; }
+  .ug-sa .sa-dbell span { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; padding: 0 5px; display: grid; place-items: center;
+    border-radius: 999px; background: #DC2626; color: #fff; font-size: 11px; font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px #fff; }
+  .ug-sa .sa-dbell i { position: absolute; top: 7px; right: 8px; width: 9px; height: 9px; border-radius: 999px; background: #737373; box-shadow: 0 0 0 2px #fff; }
+  .ug-sa .sa-hero .sa-hero-head { padding-right: 88px; }
+}

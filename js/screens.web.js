@@ -67,9 +67,6 @@ const UG_WEB = (() => {
       : route === 'report-detail' ? 'reports' : route;
   }
 
-  const FOLD_KEY = 'uniguard_resident_sidebar_minimized';
-  function folded() { try { return localStorage.getItem(FOLD_KEY) === 'true'; } catch (e) { return false; } }
-
   /* layered waves along the bottom of the sidebar */
   const WAVES = '<div class="rw-waves" aria-hidden="true"><svg viewBox="0 0 360 140" preserveAspectRatio="none">' +
     '<defs>' + [['#7F1D1D', '.45', '#5F0E1E', '.6'], ['#881337', '.5', '#4C0519', '.65'], ['#991B1B', '.55', '#450A0A', '.7'],
@@ -80,6 +77,15 @@ const UG_WEB = (() => {
      'M0 76C65 60 135 88 210 66C265 50 310 62 360 56L360 140L0 140Z', 'M0 96C90 82 175 106 260 84C305 72 335 80 360 76L360 140L0 140Z',
      'M0 114C75 102 150 122 230 106C285 94 325 102 360 98L360 140L0 140Z'].map((d, n) =>
       '<path d="' + d + '" fill="url(#rwWave' + n + ')"/>').join('') + '</svg></div>';
+  /* the reminder's backdrop: a few streets and the way to a home pin */
+  const HOME_MAP = '<svg class="rw-ha-map" viewBox="0 0 420 110" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" fill="none" stroke-linecap="round">' +
+    '<g stroke="#991B1B" stroke-opacity=".1" stroke-width="6"><path d="M-10 82C70 70 120 92 210 74S340 60 430 72"/><path d="M60-10C72 30 64 70 84 120"/><path d="M168-10C160 30 190 70 184 120"/><path d="M290-10C276 30 310 74 300 120"/></g>' +
+    '<g stroke="#991B1B" stroke-opacity=".07" stroke-width="3"><path d="M-10 30C80 22 150 40 230 24S350 14 430 26"/><path d="M372-10C362 40 384 80 376 120"/></g>' +
+    '<path d="M74 80C120 88 160 84 186 78C187 68 183 58 179 50C196 50 212 50 226 50" stroke="#991B1B" stroke-opacity=".5" stroke-width="2" stroke-dasharray="1 6"/>' +
+    '<circle cx="74" cy="80" r="4.5" fill="#fff" stroke="#991B1B" stroke-opacity=".6" stroke-width="2"/>' +
+    '<g transform="translate(0 18)"><circle cx="228" cy="26" r="16" fill="#991B1B" fill-opacity=".08"/>' +
+    '<path d="M228 34c-6-7-9-10.500-9-15a9 9 0 0 1 18 0c0 4.500-3 8-9 15Z" fill="#991B1B"/><circle cx="228" cy="19" r="3.200" fill="#fff"/></g></svg>';
+
   /* the "Add your home address" reminder, once closed, stays closed for
      this account on this device (js/app.js rw-home-dismiss) */
   function homeAskHidden(st) {
@@ -97,13 +103,12 @@ const UG_WEB = (() => {
     const s = st.session;
     const active = rwActive(st.route);
     const unread = (U.DATA.notifications || []).filter((n) => n.unread).length;
-    return '<aside class="ug-rw-side" id="ug-resident-nav">' +
+    return '<aside class="ug-rw-side' + UG_RAIL.stateClass() + '" id="ug-resident-nav">' +
       '<div class="rw-brand">' +
         '<button class="rw-brand-btn"' + A('nav', attr({ route: 'home' })) + ' aria-label="Go to the home screen">' + U.brandMark(52) +
           '<span class="rw-word">Uni<em>Guard</em></span>' +
           (s.barangay ? '<span class="rw-tag">Brgy. ' + esc(s.barangay) + '</span>' : '') + '</button>' +
-        '<div class="rw-fold"><button class="rw-fold-btn"' + A('rw-fold') + ' aria-label="Minimize sidebar" title="Minimize sidebar">' +
-          '<span style="display:flex;transform:rotate(180deg)">' + I('chevron', 14) + '</span></button></div>' +
+        '<div class="rw-fold">' + UG_RAIL.pinButton('rw-fold-btn rw-railpin') + '</div>' +
       '</div>' +
       '<nav class="rw-nav">' + RNAV.map((n) => rwItem(n, active, unread)).join('') +
         RMENU.map((n) => rwItem(n, active, 0, ' rw-nav-i--sub')).join('') +
@@ -218,12 +223,13 @@ const UG_WEB = (() => {
     return '<div class="ug-col rw-home" style="gap:32px">' +
       '<div class="rw-intro"><p>Live situation for <b>Barangay ' + esc(myBrgy) + ', ' + esc(UG_GEO.PLACE.label) + '</b>.</p>' +
         '<button class="rw-cta"' + go('report') + '><span>+</span>Report a Hazard</button></div>' +
-      /* no home address yet: the SOS fallback needs it (migration 092) */
+      /* no home address yet: the SOS fallback needs it (migration 091) */
       /* the resident can close it; it stays closed on this device, and
          Settings › Home address is always there to add one later */
       (st.session && !st.session.home_address && !homeAskHidden(st)
-        ? '<div class="rw-homeask-wrap"><button class="rw-homeask"' + A('rw-home-setup') + '>' + I('home', 18) + '<span><b>Add your home address</b>' +
-            '<small>If you send an SOS with location off, responders go there.</small></span>' + I('chevron', 16) + '</button>' +
+        ? '<div class="rw-homeask-wrap">' + HOME_MAP + '<button class="rw-homeask"' + A('rw-home-setup') + '><span class="rw-ha-ico">' + I('home', 22) + '</span>' +
+            '<span class="rw-ha-t"><b>Add your home address</b><small>If you send an SOS with location off, responders go there.</small></span>' +
+            '<span class="rw-ha-go">Add address' + I('chevron', 14) + '</span></button>' +
             '<button class="rw-homeask-x"' + A('rw-home-dismiss') + ' aria-label="Hide this reminder" title="Hide this reminder">' + I('x', 16) + '</button></div>'
         : '') +
 
@@ -718,7 +724,7 @@ const UG_WEB = (() => {
   }
 
   function frameCitizenWeb(st) {
-    return '<div class="ug ug-frame ug-w ug-rw' + (folded() ? ' is-folded' : '') + (st.fixed ? ' ug-fixed' : '') + '"' +
+    return '<div class="ug ug-frame ug-w ug-rw' + (st.fixed ? ' ug-fixed' : '') + '"' +
       (st.fixed ? ' style="width:' + st.w + 'px;height:' + st.h + 'px"' : '') + '>' +
       '<div class="ug-rw-shell">' +
         rwSide(st) +

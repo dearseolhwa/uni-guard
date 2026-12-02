@@ -685,7 +685,7 @@ const UG_RW = (() => {
 
   /* ============================================================== settings */
   /* where responders go when an SOS is sent with location off (migration
-     092): the home address, a landmark and an optional pin you can drag */
+     091): the home address, a landmark and an optional pin you can drag */
   function homeSettings(st) {
     const s = st.session || {};
     const addr = st.homeAddr != null ? st.homeAddr : (s.home_address || '');

@@ -6,7 +6,7 @@
  */
 importScripts('./js/device-store.js');
 
-const VERSION = 'uniguard-v641';
+const VERSION = 'uniguard-v755';
 const SHELL = 'uniguard-shell-' + VERSION;
 const TILES = 'uniguard-tiles-' + VERSION;
 const IMAGES = 'uniguard-images-' + VERSION;
@@ -54,6 +54,7 @@ const PRECACHE = [
   './js/screens.auth.js',
   './js/screens.admin.js',
   './js/screens.superadmin.js',
+  './js/superadmin-reports.js',
   './js/repo.js',
   './js/auth.js',
   './js/route.js',

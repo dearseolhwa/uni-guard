@@ -1,14 +1,14 @@
 # Changes
 
 ## 2026-11-25 — The Super Admin no longer acknowledges SOS
-Run `migrations/093_super_admin_sos_read_only.sql` (after 092).
+Run `migrations/092_super_admin_sos_read_only.sql` (after 091).
 - **Duty officers answer SOS; the Super Admin follows them.** The Super Admin is no longer asked for a receipt for every SOS. The server stops listing SOS for them and refuses their Acknowledge / Mark resolved.
-- **Screens (`js/sos.js`):** the Super Admin views SOS in Records and in the read-only SOS log and detail. An unanswered SOS shows "Waiting for a duty officer".
-- **Alarm (`js/app.js`):** the repeating alarm that rang until acknowledged no longer rings for the Super Admin. Super Admin monitoring notices remain quiet.
+- **Screens (`js/sos.js`):** for the Super Admin the floating SOS panel, the SOS log and the SOS pop-up are read-only. An unanswered SOS shows "Waiting for a duty officer" instead of an Acknowledge button, and the panel counts SOS nobody has answered.
+- **Alarm (`js/app.js`):** the repeating alarm that rang until acknowledged no longer rings for the Super Admin. They still hear one alarm when a new SOS arrives ("Every SOS" in their alarm settings).
 - Barangay officials and LDRRMO staff are unchanged.
 
 ## 2026-11-25 — SOS with location off: reminder, landmark, registered home
-Run `migrations/092_sos_location_fallback.sql` (after 091).
+Run `migrations/091_sos_location_fallback.sql` (after 090).
 - **The SOS still sends at once.** If the phone shares no location, the resident's SOS screen shows a red "Your location is off" notice with three steps and **Share my location now**. Sharing it later moves the SOS and its report to the real spot, so the map pin and route lines appear for staff and the team.
 - **Landmark box on the SOS:** the sender can add or correct a landmark or exact address at any time. Duty officers can edit it too, from the SOS detail pop-up (for example after calling the sender). Each change updates the report and notifies the officials, the units on it and the sender.
 - **Registered home as the fallback:** sign-up asks for a home address (required) with an optional landmark and an optional pin ("I'm at home: pin my location"). Settings has a new **Home address** tab with a draggable pin. Residents without an address see a prompt on Home. With no GPS and no landmark, responders go to the home pin and address. The address is written into every team's instructions.
@@ -16,8 +16,8 @@ Run `migrations/092_sos_location_fallback.sql` (after 091).
 - The Barangay Response Team goes with every SOS type, as before.
 
 ## 2026-11-25 — Watch help coming: live response routes on the maps
-Run `migrations/091_dispatch_track_points.sql` (after 090).
-- **Trail driven (091):** every position a responding team's phone shares is kept in order (`dispatch_track_points`). The maps draw it as a solid line in the team's colour with a white edge, behind the car.
+Run `migrations/090_dispatch_track_points.sql` (after 089).
+- **Trail driven (090):** every position a responding team's phone shares is kept in order (`dispatch_track_points`). The maps draw it as a solid line in the team's colour with a white edge, behind the car.
 - **Road ahead (`js/route.js`, new):** a light dotted line along the real roads from the team to the incident, from the public OSRM server (`router.project-osrm.org`). One route per dispatch is fetched and reused; only the part still ahead is drawn. A new route is fetched only when the team leaves the road it was given. If the server cannot be reached, the map shows a straight dashed line instead. Only the two coordinates are sent.
 - **Blinking car pin:** each responding team is a car in its team's colour (BFP orange, PNP blue, Ambulance green, Rescue violet, Barangay Response Team teal) that blinks while it is acknowledged or on the way. Cars and the SOS pin are never folded into cluster bubbles.
 - **SOS pin:** a red pulsing pin where the SOS was sent from. Staff see the sender's name; the resident sees their own; dispatch units see "SOS location" only.
@@ -25,12 +25,12 @@ Run `migrations/091_dispatch_track_points.sql` (after 090).
 - **Fixed (`css/screens-additions.css`):** nothing drawn on the map's canvas layer was visible. `base.css` gives every canvas `max-width: 100%`, and Leaflet's panes have no width, so the canvas collapsed to 0 px. Hazard perimeter circles were affected too and now show again.
 
 ## 2026-11-25 — Group feedback: notifications, SOS, old posts, less text
-Run `migrations/090_resident_ack_notifications.sql` (after 089).
-- **Residents are told when help is coming (090):** a notice when a team acknowledges their report or SOS and when it is on the way. Before, nothing arrived between "team sent" and "on scene".
+Run `migrations/089_resident_ack_notifications.sql` (after 088).
+- **Residents are told when help is coming (089):** a notice when a team acknowledges their report or SOS and when it is on the way. Before, nothing arrived between "team sent" and "on scene".
 - **Notifications open as a panel, not a full page (`js/screens.js`, `css/notif-panel.css`):** the bell in the resident, barangay and LDRRMO headers opens a panel over the page with Mark all read and See all notifications. It stays open through live refreshes and closes on a tap outside or Escape.
 - **Notification filters:** All, Unread, then only the kinds present (SOS, Teams, Reports, Alerts, Relief, Roads, Other), in the panel and on the resident Notifications page.
 - **Dispatch pop-up for new SOS and dispatches (`js/dispatch.js`):** before, only the alarm and a short toast. Every dispatch waiting for the unit is listed, SOS first in red, so several SOS at once all show. "Later" hides the current ones; a new one brings the pop-up back.
-- **Old SOS:** a resolved or expired SOS no longer shows as "waiting" (or rings) for officers who never tapped it (090). An acknowledged SOS leaves the floating SOS panel after 24 h. An SOS nobody acknowledged still stays until someone does (069). Everything stays in the SOS Log.
+- **Old SOS:** a resolved or expired SOS no longer shows as "waiting" (or rings) for officers who never tapped it (089). An acknowledged SOS leaves the floating SOS panel after 24 h. An SOS nobody acknowledged still stays until someone does (069). Everything stays in the SOS Log.
 - **Old reports:** a report still unverified after 3 days shows as Expired even if the server's scheduled sweep (067) has not run.
 - **Old posts leave the lists (`js/repo.js`):** an advisory past its end date, or older than 7 days with no end date (30 for preparedness), and road work that ended over a day ago. A notification link still opens an older advisory.
 - **Resident relief:** only today's and upcoming schedules, soonest first; the repeated "Claiming Rules & Guidelines" section and the minimise bar are gone (each card already lists who can claim and what to bring).

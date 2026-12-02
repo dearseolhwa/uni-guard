@@ -181,9 +181,9 @@ const Repo = (function () {
     };
   }
 
-  /* The GPS trail (migration 091) of every team still responding, oldest point
+  /* The GPS trail (migration 090) of every team still responding, oldest point
      first: { dispatchId: [[lat, lng], ...] }. The maps draw it solid behind
-     the moving car. Without 091 the maps show the car alone. */
+     the moving car. Without 090 the maps show the car alone. */
   async function loadTracks(c, rows) {
     const ids = (rows || []).filter((d) => d.last_lat != null && !['done', 'declined'].includes(d.dispatch_status))
       .map((d) => d.id).slice(0, 60);
@@ -265,7 +265,7 @@ const Repo = (function () {
       acknowledged_at: s.acknowledged_at || null, resolved_by_name: s.resolved_by_name || '', resolved_at: s.resolved_at || null,
       /* Retains the legacy expiry marker for SOS alerts closed before migration 069. */
       expired_at: s.expired_at || null, expired: !!s.expired_at,
-      /* where responders are going (migration 092): 'gps' | 'landmark' | 'home' | 'barangay' */
+      /* where responders are going (migration 091): 'gps' | 'landmark' | 'home' | 'barangay' */
       landmark: s.landmark || '',
       location_source: s.location_source || (s.lat == null || s.lng == null ? 'barangay' : 'gps'),
       time: UG_UTIL.relTime(s)
@@ -755,12 +755,16 @@ const Repo = (function () {
      corroboration) collapses into one background load. The app can hold a
      refresh back while someone is typing (setRefreshGate); the held refresh
      runs on the next poll, focus change or visibility change. */
-  const EQUIPMENT_WATCHED = ['dispatch_equipment', 'equipment_checks', 'dispatch_equipment_use'];
+  const EQUIPMENT_WATCHED = ['dispatch_equipment', 'equipment_checks', 'dispatch_equipment_use',
+    'dispatch_units', 'unit_requests', 'dispatch_help_requests'];
+  const STAFF_WATCHED = ['damage_assessments', 'situation_reports', 'profiles'];
+  const SUPER_WATCHED = ['audit_log'];
   let directoryPending = false;
   const WATCHED = ['reports', 'report_corroborations', 'report_assignments', 'advisories', 'notifications',
     'evacuation_centers', 'relief_distributions', 'relief_inventory', 'relief_distribution_log', 'authorized_beneficiaries', 'preparedness_guides', 'faqs',
     'road_work_posts', 'road_status', 'sos_log', 'sos_staff_receipts', 'barangay_dispatch_requests', 'change_requests', 'report_dispatches', 'report_ratings',
-    /* hotline edits by the Super Admin reach every portal live (published in 001) */
+    'alert_acknowledgments', 'dispatch_track_points',
+    /* hotline edits by LGU staff / Super Admin reach every portal live (published in 094) */
     'emergency_hotlines'];
   let refreshTimer = null;
   let refreshPending = false;
@@ -807,7 +811,11 @@ const Repo = (function () {
     subscribed = true;
     startPoll();
     WATCHED.forEach(join);
-    if (['lgu_ldrrmc', 'barangay_official'].includes(Auth.state.session?.role)) EQUIPMENT_WATCHED.forEach(join);
+    if (['lgu_ldrrmc', 'barangay_official'].includes(Auth.state.session?.role)) {
+      EQUIPMENT_WATCHED.forEach(join);
+      STAFF_WATCHED.forEach(join);
+    }
+    if (Auth.state.session?.superAdmin) SUPER_WATCHED.forEach(join);
   }
 
   function join(t) {
@@ -1232,7 +1240,17 @@ const Repo = (function () {
 
   async function updateHotline(id, patch) {
     const c = client();
-    if (!c) { const h = (UG.DATA.hotlines || []).find((x) => x.uuid === id || x.id === id); if (h) Object.assign(h, patch); emit(); return h; }
+    if (!c) {
+      const h = (UG.DATA.hotlines || []).find((x) => x.uuid === id || x.id === id);
+      if (h) {
+        if (patch.agency_name !== undefined) h.agency = patch.agency_name;
+        if (patch.contact_number !== undefined) h.number = patch.contact_number;
+        if (patch.scope !== undefined) h.scope = patch.scope;
+        if (patch.active !== undefined) h.active = patch.active;
+      }
+      emit();
+      return h;
+    }
     const { data, error } = await c.from('emergency_hotlines').update(patch).eq('id', id).select('*').single();
     if (error) fail(error);
     await loadAll();
@@ -1492,19 +1510,7 @@ const Repo = (function () {
      2. audit_log with the actor's profile embedded (view missing);
      3. plain audit_log rows without actor details (is_super_admin missing).
      Throws (-> error panel) only when every source fails. */
-  async function listAdminIncidentRecords(kind, query, before) {
-    const c = client();
-    if (!c) throw new Error('Connect to UniGuard to load the incident records.');
-    const { data, error } = await c.rpc('admin_incident_records', {
-      p_kind: kind, p_query: query,
-      p_before_at: before?.created_at || null, p_before_id: before?.id || null
-    });
-    if (error) fail(error);
-    const rows = data || [];
-    return { rows: rows.slice(0, 25), more: rows.length > 25 };
-  }
-
-  async function listAudit(limit, before) {
+  async function listAudit(limit) {
     const c = client();
     if (!c) return [];
     const n = limit || 500;
@@ -1522,37 +1528,44 @@ const Repo = (function () {
       };
     };
 
-    const page = (query) => {
-      if (before) query = query.or('created_at.lt.' + before.created_at +
-        ',and(created_at.eq.' + before.created_at + ',id.lt.' + before.id + ')');
-      return query.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(n);
-    };
-
-    let r = await page(c.from('audit_log_with_actor').select('*'));
+    let r = await c.from('audit_log_with_actor').select('*')
+      .order('created_at', { ascending: false }).limit(n);
     if (!r.error && r.data) return r.data.map((a) => shape(a, null));
     console.warn('[UniGuard] audit_log_with_actor unavailable, using audit_log', r.error);
 
-    r = await page(c.from('audit_log')
-      .select('id, created_at, actor_id, action, entity, entity_id, meta, actor:profiles ( full_name, role, is_super_admin, unit_role, barangay )'));
+    r = await c.from('audit_log')
+      .select('id, created_at, actor_id, action, entity, entity_id, meta, actor:profiles ( full_name, role, is_super_admin, unit_role, barangay )')
+      .order('created_at', { ascending: false }).limit(n);
     if (!r.error && r.data) return r.data.map((a) => shape(a, a.actor));
     console.warn('[UniGuard] audit_log with actor embed failed, using plain rows', r.error);
 
-    r = await page(c.from('audit_log').select('*'));
+    r = await c.from('audit_log').select('*').order('created_at', { ascending: false }).limit(n);
     if (r.error) fail(r.error);
     return (r.data || []).map((a) => shape(a, null));
   }
 
+  /* the newest entries made by Super Admins. listAudit's newest entries are
+     everyone's, so on a busy day it can hold none of theirs. */
+  async function listSuperAudit(limit) {
+    const c = client();
+    if (!c) return [];
+    const { data, error } = await c.from('audit_log_with_actor').select('*').eq('actor_role', 'super_admin')
+      .order('created_at', { ascending: false }).limit(limit || 500);
+    if (error) fail(error);
+    return data || [];
+  }
+
   async function listResponders() {
     const c = client();
-    if (!c) throw new Error('Connect to UniGuard to load the responder roster.');
+    if (!c) return [];
     const { data, error } = await c.from('responders').select('*').order('name');
-    if (error) fail(error);
+    if (error) return [];
     return data || [];
   }
 
   async function assignResponder(reportUuid, responderId) {
     const c = client();
-    if (!c) throw new Error('Connect to UniGuard to assign a responder.');
+    if (!c) return null;
     const { data, error } = await c.rpc('assign_responder', { p_report_id: reportUuid, p_responder_id: responderId });
     if (error) fail(error);
     await loadAll();
@@ -1886,7 +1899,7 @@ const Repo = (function () {
     await loadAll();
   }
 
-  /* the resident's home address and optional pin (migration 092): where
+  /* the resident's home address and optional pin (migration 091): where
      responders go when an SOS has no live location */
   async function setMyHome(home) {
     const c = client();
@@ -1899,7 +1912,7 @@ const Repo = (function () {
     return data;
   }
   /* add live GPS (the sender only) or a landmark (the sender or duty
-     officers) to an SOS already sent (migration 092) */
+     officers) to an SOS already sent (migration 091) */
   async function updateSosLocation(id, loc) {
     const c = client();
     if (!c) throw new Error('Connect to the internet to update the SOS location.');
@@ -1969,14 +1982,6 @@ const Repo = (function () {
       error: null,
       incomplete: !!(latest.error || active.error || pending.error)
     };
-  }
-
-  async function loadSosRecord(id) {
-    const c = client();
-    if (!c) return null;
-    const { data, error } = await c.from('sos_log').select('*').eq('id', id).maybeSingle();
-    if (error) fail(error);
-    return data ? toSos(data) : null;
   }
 
   async function listSos() {
@@ -2142,7 +2147,7 @@ const Repo = (function () {
     createAdvisory, updateCenter, setShelterOccupancy, createCenter, createHotline, updateHotline, deleteHotline,
     markRead, markAllRead, listBarangays,
     declareEmergency, subscribedDeviceCount,
-    analytics, analyticsFromViews, writeReliefStock, listUsers, adminUsers, adminAccountDirectory, adminEditStaffAccount, listAudit, listAdminIncidentRecords, listResponders, assignResponder,
+    analytics, analyticsFromViews, writeReliefStock, listUsers, adminUsers, adminAccountDirectory, adminEditStaffAccount, listAudit, listSuperAudit, listResponders, assignResponder,
     dispatchReportV2, loadDispatches, loadDispatchDirectory,
     /* change request workflow (master prompt · Emergency Hotlines approval) */
     loadChangeRequests, submitChangeRequest, approveChangeRequest, rejectChangeRequest,
@@ -2151,7 +2156,7 @@ const Repo = (function () {
     createGuide, updateGuide,
     createFaq, updateFaq, deleteFaq,
     createRoadWork, createRoadStatus, updateRoadStatus, deleteRoadStatus,
-    submitSos, listSos, loadSosRecord, updateSosStatus, listOthersReview,
+    submitSos, listSos, updateSosStatus, listOthersReview,
     listLguEscalationQueue, lguVerifyOverdueReport,
     logClientError,
     toIncident, toAdvisory, toCenter, toHotline, toNotification, toSos, posFrom,

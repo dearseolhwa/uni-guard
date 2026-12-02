@@ -1,7 +1,7 @@
 -- =============================================================================
---  UniGuard · 092 · SOS without live location: landmark, home address, updates
+--  UniGuard · 091 · SOS without live location: landmark, home address, updates
 -- =============================================================================
---  Run after 091.
+--  Run after 090.
 --
 --  An SOS always sends at once, location or not. Where responders go is the
 --  best place known, in this order:

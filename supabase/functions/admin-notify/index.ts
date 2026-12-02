@@ -50,8 +50,8 @@ Deno.serve(async (request) => {
   for (const row of rows) {
     try {
       // the role may have changed since the notification was written
-      const { data: who } = await admin.from('profiles').select('role, is_super_admin, disabled').eq('id', row.user_id).maybeSingle();
-      if (!who || who.disabled || who.role !== 'lgu_ldrrmc' || !who.is_super_admin) { await finish(row, 'none'); none++; continue; }
+      const { data: who } = await admin.from('profiles').select('role, is_super_admin, disabled, removed_at').eq('id', row.user_id).maybeSingle();
+      if (!who || who.disabled || who.removed_at || who.role !== 'lgu_ldrrmc' || !who.is_super_admin) { await finish(row, 'none'); none++; continue; }
 
       const { data: subs, error: subsError } = await admin.from('push_subscriptions')
         .select('id, endpoint, p256dh, auth').eq('user_id', row.user_id);
