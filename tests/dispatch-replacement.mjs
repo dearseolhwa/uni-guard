@@ -61,6 +61,21 @@ export async function verifyRoles(db) {
   const unit = await first("select * from public.report_dispatches where report_id=$1 and team='BFP'", [sent.report_id]);
   const barangay = await first("select * from public.report_dispatches where report_id=$1 and team='Barangay Response Team'", [sent.report_id]);
   assert.equal(unit.unit_id, bfp.unit.id);
+  // A single SOS transaction must enqueue the local barangay, municipal duty
+  // staff and the fire unit at once; three minutes is for backup rerouting only.
+  const initialFire = (await query(`
+    select kind,user_id,created_at from public.emergency_delivery
+    where (kind='sos' and event_id=$1)
+       or (kind='dispatch' and event_id in (select id from public.report_dispatches where report_id=$2))
+  `, [sent.id,sent.report_id])).rows;
+  for (const recipient of [lgu,official,bfp.admin,bfp.member])
+    assert.ok(initialFire.some(x => x.user_id === recipient.id), 'Fire SOS recipient missing: '+ recipient.id);
+  assert.ok(initialFire.some(x => x.kind === 'sos' && x.user_id === official.id));
+  assert.ok(initialFire.some(x => x.kind === 'dispatch' && x.user_id === bfp.member.id));
+  assert.ok(initialFire.some(x => x.kind === 'dispatch' && x.user_id === official.id));
+  assert.equal(new Set(initialFire.map(x => String(x.created_at))).size, 1, 'Fire recipients enqueued together');
+  for (const excluded of [superAdmin,otherOfficial,otherCitizen,teams[1].member])
+    assert.ok(!initialFire.some(x => x.user_id === excluded.id), 'Unexpected SOS recipient: '+excluded.id);
   const reportFromAssignment = `select r.hazard_type, r.description from public.report_dispatches d
     left join public.reports r on r.id = d.report_id where d.id = $1`;
   for (const who of [bfp.admin, bfp.member]) {
@@ -174,6 +189,16 @@ export async function verifyRoles(db) {
     assert.equal(assignment.unit_id,target.unit.id);
     assert.equal((await runAs(target.member, reportFromAssignment, [assignment.id])).length, 1);
     assert.deepEqual(await deliveries(assignment.id), [target.admin.id, target.member.id].sort());
+    const queuedTogether = (await query(`
+      select kind,user_id,created_at from public.emergency_delivery
+      where (kind='sos' and event_id=$1)
+         or (kind='dispatch' and event_id in (select id from public.report_dispatches where report_id=$2))
+    `, [result.id,result.report_id])).rows;
+    assert.equal(new Set(queuedTogether.map(x => String(x.created_at))).size, 1, kind + ': queue immediately');
+    for (const recipient of [lgu,official,target.admin,target.member])
+      assert.ok(queuedTogether.some(x => x.user_id === recipient.id), kind + ': missing '+recipient.id);
+    for (const excluded of [superAdmin,otherOfficial,teams.find(t => t !== target).member])
+      assert.ok(!queuedTogether.some(x => x.user_id === excluded.id), kind + ': wrong recipient '+excluded.id);
   }
 
   const unsureSender = await account('citizen', locality);
@@ -437,6 +462,7 @@ export async function verifyRoles(db) {
   console.log('PASS Super Admin can inspect all documents and records without duty-staff dispatch or roster privileges.');
 
   await db.exec('drop schema net cascade');
+  console.log('PASS Fire, crime, rescue and medical SOS alert their designated barangay, LDRRMO and response-unit staff within the same transaction; unrelated roles are excluded.');
   console.log('PASS Assigned BFP, PNP, rescue and ambulance staff can open reports and receive queued alerts. Staffless units are skipped, verified hazards reach BFP, and no-GPS SOS leaves no fake coordinates or ETA.');
   console.log('PASS BFP decline leaves Barangay dispatch active, final decline reopens the report and leaves SOS acknowledged, and duty staff can dispatch a replacement.');
 }
