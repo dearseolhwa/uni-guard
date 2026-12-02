@@ -461,6 +461,58 @@ export async function verifyRoles(db) {
   assert.ok((await runAs(superAdmin, 'select id from public.audit_log_with_actor limit 1')).length>0);
   console.log('PASS Super Admin can inspect all documents and records without duty-staff dispatch or roster privileges.');
 
+  // Each SOS disaster type informs EVERY active, staffed matching unit.
+  // Only the chosen unit gets an actionable dispatch; standby units receive
+  // a distinct awareness notification, with no extra report permission.
+  let awarenessToResolve = null;
+  for (const [kind, unitType, dispatchedTeam] of [
+    ['fire', 'BFP', 'BFP'], ['crime', 'PNP', 'PNP'],
+    ['rescue', 'Rescue', 'Rescue Unit'], ['medical', 'Hospital', 'Ambulance']
+  ]) {
+    const standby = await first(`insert into public.dispatch_units
+      (name,unit_type,status,active,created_at)
+      values ($1,$2,'on_duty',true,now()+interval '5 days') returning id`,
+      ['Standby ' + unitType,unitType]);
+    const standbyStaff = await account('dispatch_team',null,standby,'member');
+    const sender = await account('citizen',locality);
+    const sos = await value(sender,
+      "select public.submit_sos(16.0223,120.2312,10,'Disaster-wide awareness fixture',$1) as value", [kind]);
+    assert.ok(sos.report_id, kind + ': SOS report created');
+    const selected = await first(`select unit_id from public.report_dispatches
+      where report_id=$1 and team=$2 and dispatch_status not in ('done','declined')`,
+      [sos.report_id,dispatchedTeam]);
+    assert.ok(selected?.unit_id, kind + ': selected primary unit');
+    assert.notEqual(selected.unit_id, standby.id, kind + ': standby not primary');
+    const activeMembers = (await query(`
+      select p.id,u.id as unit_id from public.profiles p
+      join public.dispatch_units u on u.id=p.dispatch_unit_id
+      where u.unit_type=$1 and u.active and u.status<>'off_duty'
+        and p.role='dispatch_team' and not p.disabled and p.removed_at is null
+    `,[unitType])).rows;
+    const expected = activeMembers.filter(x => x.unit_id !== selected.unit_id).map(x => x.id).sort();
+    assert.ok(expected.includes(standbyStaff.id), kind + ': standby notified');
+    const notices = (await query(`select user_id,body from public.notifications
+      where sos_id=$1 and type='sos_unit_awareness'`,[sos.id])).rows;
+    assert.deepEqual(notices.map(x=>x.user_id).sort(), expected, kind + ': all and only relevant standby accounts');
+    assert.ok(notices.every(n => /NOT dispatched/.test(n.body) && !/Disaster-wide awareness fixture/.test(n.body)));
+    const queued = (await query(`select user_id,unit_id,kind,status from public.emergency_delivery
+      where event_id=$1 and kind='sos_unit_awareness'`,[sos.id])).rows;
+    assert.deepEqual(queued.map(x=>x.user_id).sort(),expected,kind + ': every standby phone/SMS queued');
+    assert.ok(queued.every(x=>x.status==='pending' && x.unit_id !== selected.unit_id));
+    assert.deepEqual(await runAs(standbyStaff,'select id from public.reports where id=$1',[sos.report_id]),[],
+      kind + ': standby gets alert, not the citizen private report');
+    assert.equal((await query(`select count(*)::int n from public.report_dispatches
+      where report_id=$1 and team=$2`,[sos.report_id,dispatchedTeam])).rows[0].n,1,
+      kind + ': only one actual specialized dispatch');
+    if (kind==='fire') awarenessToResolve = sos.id;
+  }
+  await runAs(lgu,"select public.update_sos_status($1,'acknowledged')",[awarenessToResolve]);
+  await runAs(lgu,"select public.update_sos_status($1,'resolved')",[awarenessToResolve]);
+  assert.ok((await query(`select status from public.emergency_delivery
+    where kind='sos_unit_awareness' and event_id=$1`,[awarenessToResolve])).rows.every(x=>x.status==='cancelled'));
+  assert.ok((await query(`select read_at from public.notifications
+    where type='sos_unit_awareness' and sos_id=$1`,[awarenessToResolve])).rows.every(x=>x.read_at));
+  console.log('PASS Every staffed BFP/PNP/Rescue/Ambulance unit receives disaster awareness; only one is deployed; closure cancels awareness.');
   await db.exec('drop schema net cascade');
   console.log('PASS Fire, crime, rescue and medical SOS alert their designated barangay, LDRRMO and response-unit staff within the same transaction; unrelated roles are excluded.');
   console.log('PASS Assigned BFP, PNP, rescue and ambulance staff can open reports and receive queued alerts. Staffless units are skipped, verified hazards reach BFP, and no-GPS SOS leaves no fake coordinates or ETA.');
