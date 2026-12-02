@@ -147,6 +147,19 @@ const rowsToSend = [
 ].map(([id, kind, event_id, user_id, unit_id = null]) => ({
   id, kind, event_id, user_id, unit_id, lease_id: 'lease-' + id, urgent: kind !== 'report_review'
 }));
+// 48 recipients from a single incident exceed one 20-row database claim.
+// The worker must finish every designated role without the next cron wake.
+const burstRows = Array.from({ length: 48 }, (_, i) => {
+  const scope = i % 3 === 0 ? 'duty' : i % 3 === 1 ? 'local' : 'bfp';
+  return {
+    id: 'burst-' + i, kind: scope === 'bfp' ? 'dispatch' : 'sos',
+    event_id: scope === 'bfp' ? 'assignment' : 'sos-log',
+    user_id: 'burst-' + scope + '-' + i,
+    unit_id: scope === 'bfp' ? unit : null,
+    lease_id: 'lease-burst-' + i, urgent: true
+  };
+});
+const claimPages = [rowsToSend, burstRows.slice(0, 20), burstRows.slice(20, 40), burstRows.slice(40), []];
 const pushPayloads: Array<{ recipient_id: string; url: string; title: string; tag: string }> = [];
 const finished = new Map<string, { channel: string; outcome: string }>();
 const smsJobs: string[] = [];
@@ -169,14 +182,18 @@ globalThis.fetch = async (input, init) => {
     case '/rest/v1/rpc/emergency_worker_token_ok':
       return Response.json(body.p_token === 'fixture-emergency-token');
     case '/rest/v1/rpc/claim_emergency_delivery':
-      claims++;
-      return Response.json(rowsToSend);
+      return Response.json(claimPages[claims++] || []);
     case '/rest/v1/rpc/finish_emergency_delivery':
       assert.equal(body.p_lease, 'lease-' + body.p_id);
       finished.set(body.p_id, { channel: body.p_channel, outcome: body.p_outcome });
       return new Response(null, { status: 204 });
-    case '/rest/v1/profiles':
-      return Response.json([staff[id as keyof typeof staff]]);
+    case '/rest/v1/profiles': {
+      const dynamic = id?.startsWith('burst-bfp-') ? { role: 'dispatch_team', dispatch_unit_id: unit }
+        : id?.startsWith('burst-duty-') ? { role: 'lgu_ldrrmc' }
+        : id?.startsWith('burst-local-') ? { role: 'barangay_official', barangay_id: barangay }
+        : undefined;
+      return Response.json([dynamic || staff[id as keyof typeof staff]]);
+    }
     case '/rest/v1/sos_log':
       return Response.json([{ status: 'sent', barangay_id: barangay }]);
     case '/rest/v1/sos_staff_receipts':
@@ -200,8 +217,10 @@ try {
   assert.equal(claims, 0);
   const result = await invoke(emergency, 'fixture-emergency-token', {});
   assert.equal(result.status, 200);
-  assert.deepEqual(await result.json(), { claimed: rowsToSend.length, writeFailures: 0 });
-  assert.deepEqual(pushPayloads.sort((a, b) => a.tag.localeCompare(b.tag)), [
+  assert.deepEqual(await result.json(), { claimed: rowsToSend.length + burstRows.length, writeFailures: 0 });
+  assert.equal(claims, claimPages.length, 'All queued recipients must be claimed in the same invocation');
+  assert.deepEqual(pushPayloads.filter(x => !x.recipient_id.startsWith('burst-'))
+    .sort((a, b) => a.tag.localeCompare(b.tag)), [
     { title: 'BFP dispatch needs acknowledgment', body: 'Open UniGuard to review the alert.', severity: 'emergency',
       url: './index.html?dispatch=assignment#dispatch', recipient_id: 'bfp', tag: 'dispatch-assignment' },
     { title: 'Confirmed hazard for your response team', body: 'Open UniGuard to review the alert.', severity: 'emergency',
@@ -211,6 +230,13 @@ try {
     { title: 'New hazard report needs review', body: 'Open UniGuard to review the alert.', severity: 'warning',
       url: './index.html?incident=intake#incidents', recipient_id: 'local', tag: 'report_review-intake' }
   ]);
+  const burstPushes = pushPayloads.filter(x => x.recipient_id.startsWith('burst-'));
+  assert.equal(burstPushes.length, burstRows.length);
+  assert.equal(new Set(burstPushes.map(x => x.recipient_id)).size, burstRows.length);
+  for (const job of burstRows) {
+    assert.deepEqual(finished.get(job.id), { channel: 'push', outcome: 'sent' });
+    assert.ok(burstPushes.some(x => x.recipient_id === job.user_id), job.user_id);
+  }
   assert.deepEqual(smsJobs.sort(), ['gap-job', 'sos-job']);
   for (const [id, channel] of [['bfp-job', 'push'], ['review-job', 'push'], ['confirmed-job', 'push'], ['sos-job', 'sms'], ['gap-job', 'sms'], ['stock-push', 'push']]) {
     assert.deepEqual(finished.get(id), { channel, outcome: 'sent' });
@@ -218,7 +244,7 @@ try {
   for (const id of ['foreign-job', 'alternate-job', 'removed-job', 'stale-job', 'acknowledged-job', 'stock-no-push', 'stock-read', 'stock-unauthorized']) {
     assert.deepEqual(finished.get(id), { channel: null, outcome: 'cancelled' });
   }
-  console.log('PASS Delivery worker scopes emergency and relief push, reserves SMS for incident alerts, and skips handled or unauthorized jobs.');
+  console.log('PASS Emergency worker drains a multi-role SOS alert queue in one invocation while preserving role-scoped push and SMS fallback.');
 } finally {
   globalThis.fetch = oldFetch;
   webpush.sendNotification = oldSend;
