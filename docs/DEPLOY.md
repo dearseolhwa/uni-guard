@@ -522,9 +522,20 @@ select cron.schedule('uniguard-emergency-delivery', '* * * * *',
   'select public.kick_emergency_delivery()');
 ```
 
-In-app alerts are created with the assignment. With Vault and pg_net
-configured, new queue entries wake the worker after the transaction commits.
-Cron picks up retries and queued work if a wake is missed. Verify the
+In-app alerts for LDRRMO duty staff, the appropriate barangay and the
+assigned BFP/PNP/Rescue/Ambulance unit are queued in the same SOS
+transaction. The three-minute `uniguard-reroute-unacknowledged` timer is
+ONLY for rerouting a unit that did not acknowledge its original assignment;
+it does not postpone the first specialized response alert.
+
+**Important worker update:** redeploy `emergency-delivery` after pulling this
+code. It drains successive database claim batches (up to 20 recipients each)
+in a bounded invocation, rather than leaving later recipients to wait for
+the next one-minute cron run. **No new SQL migration is required for this
+worker change** when the database is already current through 102.
+
+With Vault and pg_net configured, new queue entries wake the worker after
+the transaction commits. Cron picks up retries and queued work if a wake is missed. Verify the
 `uniguard-reroute-unacknowledged` cron job is active to reroute municipal teams
 that have yet to acknowledge. Only new events enter the alert queue. Failed deliveries appear in the
 LGU notification inbox for duty-phone or radio follow-up. In staging, check
