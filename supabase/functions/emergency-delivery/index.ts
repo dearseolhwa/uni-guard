@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
 
-type Job = { id: string; kind: 'sos' | 'dispatch' | 'report_review' | 'dispatch_gap' | 'hazard_confirmed' | 'relief_low_stock'; event_id: string; user_id: string; lease_id: string; urgent: boolean; unit_id: string | null };
+type Job = { id: string; kind: 'sos' | 'dispatch' | 'report_review' | 'dispatch_gap' | 'hazard_confirmed' | 'relief_low_stock' | 'sos_unit_awareness'; event_id: string; user_id: string; lease_id: string; urgent: boolean; unit_id: string | null };
 type Outcome = { outcome: 'sent' | 'failed' | 'retry' | 'cancelled'; channel?: string; reason?: string };
 
 Deno.serve(async (request) => {
@@ -66,6 +66,33 @@ Deno.serve(async (request) => {
       if (receipt) return { outcome: 'cancelled', reason: 'Already acknowledged' };
       title = 'New SOS needs acknowledgment';
       url = './index.html?sos=' + encodeURIComponent(job.event_id) + '#sos';
+    } else if (job.kind === 'sos_unit_awareness') {
+      // Standby units may know the disaster type and barangay, but may not
+      // see a citizen's personal SOS details or act without an assignment.
+      const { data: sos, error } = await admin.from('sos_log')
+        .select('kind,status,expired_at,report_id,barangay').eq('id', job.event_id).maybeSingle();
+      if (error) return { outcome: 'retry', reason: 'SOS awareness lookup failed' };
+      if (!sos || sos.status === 'resolved' || sos.expired_at) return { outcome: 'cancelled', reason: 'SOS closed' };
+      const kindToUnit: Record<string, string> = { fire: 'BFP', crime: 'PNP', medical: 'Hospital', rescue: 'Rescue' };
+      const required = kindToUnit[sos.kind || ''];
+      if (!required || !job.unit_id || profile.role !== 'dispatch_team' || profile.dispatch_unit_id !== job.unit_id)
+        return { outcome: 'cancelled', reason: 'Not a designated disaster response unit' };
+      const { data: unit, error: unitError } = await admin.from('dispatch_units')
+        .select('active,status,unit_type').eq('id', job.unit_id).maybeSingle();
+      if (unitError) return { outcome: 'retry', reason: 'Dispatch unit lookup failed' };
+      if (!unit || !unit.active || unit.status === 'off_duty' || unit.unit_type !== required)
+        return { outcome: 'cancelled', reason: 'Dispatch unit unavailable or role changed' };
+      if (sos.report_id) {
+        const { data: assignments, error: assignmentError } = await admin.from('report_dispatches')
+          .select('dispatch_status').eq('report_id', sos.report_id).eq('unit_id', job.unit_id);
+        if (assignmentError) return { outcome: 'retry', reason: 'Dispatch assignment lookup failed' };
+        if ((assignments || []).some((d) => d.dispatch_status !== 'done' && d.dispatch_status !== 'declined'))
+          return { outcome: 'cancelled', reason: 'Unit has an actionable dispatch instead' };
+      }
+      const label = sos.kind === 'medical' ? 'Medical' : sos.kind === 'crime' ? 'Crime' :
+        sos.kind === 'rescue' ? 'Rescue' : 'Fire';
+      title = label + ' SOS awareness — NOT DISPATCHED';
+      url = './index.html#notifications';
     } else if (job.kind === 'dispatch') {
       const { data: assignment, error } = await admin.from('report_dispatches')
         .select('team,report_id,unit_id,target_barangay_id,dispatch_status').eq('id', job.event_id).maybeSingle();
@@ -105,7 +132,9 @@ Deno.serve(async (request) => {
       }
     }
 
-    const body = 'Open UniGuard to review the alert.';
+    const body = job.kind === 'sos_unit_awareness'
+      ? 'Awareness only. Your unit has NOT been dispatched. Await LDRRMO coordination; check the Notifications page.'
+      : 'Open UniGuard to review the alert.';
     let retry = false;
     if (vapid) {
       const { data: subscriptions, error } = await admin.from('push_subscriptions')
