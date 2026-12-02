@@ -28,9 +28,40 @@ Admin's notification history as **oversight only**, while actionable reminders
 go to duty staff and the relevant barangay.
 
 Run [the migration checker](CHECK-SUPABASE-MIGRATIONS.sql) and confirm it says
-**CURRENT: schema features through 102 are installed.** Publish static build
-**2026-12-02.4** afterward. The GitHub push alone does not apply the SQL to
+**CURRENT: schema features through 103 are installed.** Publish the latest static build afterward. The GitHub push alone does not apply the SQL to
 Supabase.
+
+### Notify every matching disaster response unit (migration 103)
+
+Apply [103_all_disaster_unit_awareness.sql](../migrations/103_all_disaster_unit_awareness.sql)
+**after 102**. For an SOS, the assigned BFP/PNP/Rescue/Ambulance team
+receives an actionable dispatch. Every OTHER active and staffed unit of the
+same specialized type receives a separate **awareness-only** notification
+in the app and through the emergency push/SMS queue, within the same SOS
+database transaction. It is not a second dispatch, and unit personnel
+cannot access a citizen's private SOS/report record merely by receiving
+the awareness notification. Barangay Officials and LDRRMO duty staff
+continue to receive their initial SOS notices as before.
+
+The mapping is fire = BFP; crime = PNP; rescue = Rescue; medical =
+Hospital/Ambulance. Unknown SOS types remain with barangay/LDRRMO for
+triage. No inactive, off-duty, unstaffed or removed-account unit receives
+an alert. The three-minute timer remains a fallback for an assigned
+unit that does not acknowledge its original dispatch.
+
+After applying 103, **redeploy** the updated Supabase Edge Function:
+
+```bash
+supabase functions deploy emergency-delivery --no-verify-jwt
+```
+
+Publish the latest static files as well, then run
+[CHECK-SUPABASE-MIGRATIONS.sql](CHECK-SUPABASE-MIGRATIONS.sql) and confirm
+**CURRENT: schema features through 103 are installed.** The updated
+worker and migration must both be deployed for phone awareness alerts.
+Test with at least two active staffed units of the same disaster type:
+one gets a dispatch and the other gets *awareness only*; both receive
+their initial notices without waiting three minutes.
 
 ## Shared SOS and audit fixes upgrade
 
@@ -531,8 +562,8 @@ it does not postpone the first specialized response alert.
 **Important worker update:** redeploy `emergency-delivery` after pulling this
 code. It drains successive database claim batches (up to 20 recipients each)
 in a bounded invocation, rather than leaving later recipients to wait for
-the next one-minute cron run. **No new SQL migration is required for this
-worker change** when the database is already current through 102.
+the next one-minute cron run. The batch-draining improvement needs no SQL migration by itself, but
+**all-unit SOS awareness requires migration 103 and the updated worker**.
 
 With Vault and pg_net configured, new queue entries wake the worker after
 the transaction commits. Cron picks up retries and queued work if a wake is missed. Verify the

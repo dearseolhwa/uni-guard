@@ -140,6 +140,10 @@ const rowsToSend = [
   ['removed-job', 'dispatch', 'assignment', 'removed'],
   ['stale-job', 'report_review', 'verified', 'duty'],
   ['acknowledged-job', 'sos', 'sos-log', 'local'],
+  ['aware-job', 'sos_unit_awareness', 'sos-log', 'bfp', unit],
+  ['aware-wrong-role', 'sos_unit_awareness', 'sos-log', 'duty', unit],
+  ['aware-wrong-unit', 'sos_unit_awareness', 'sos-log', 'alternate', unit],
+  ['aware-closed', 'sos_unit_awareness', 'closed-sos', 'bfp', unit],
   ['stock-push', 'relief_low_stock', 'stock-fresh', 'reliefDuty'],
   ['stock-no-push', 'relief_low_stock', 'stock-unsubscribed', 'duty'],
   ['stock-read', 'relief_low_stock', 'stock-read', 'reliefDuty'],
@@ -195,7 +199,10 @@ globalThis.fetch = async (input, init) => {
       return Response.json([dynamic || staff[id as keyof typeof staff]]);
     }
     case '/rest/v1/sos_log':
-      return Response.json([{ status: 'sent', barangay_id: barangay }]);
+      return Response.json([{ status: id === 'closed-sos' ? 'resolved' : 'sent',
+        kind: 'fire', barangay_id: barangay, barangay: 'Poblacion', report_id: null, expired_at: null }]);
+    case '/rest/v1/dispatch_units':
+      return Response.json([{ active: true, status: 'on_duty', unit_type: 'BFP' }]);
     case '/rest/v1/sos_staff_receipts':
       return Response.json(url.searchParams.get('staff_id') === 'eq.local' ? [{ sos_id: 'sos-log' }] : []);
     case '/rest/v1/report_dispatches':
@@ -228,7 +235,9 @@ try {
     { title: 'Relief stock needs attention', body: 'Open UniGuard to review the alert.', severity: 'warning',
       url: './index.html?relief=inventory#relief', recipient_id: 'reliefDuty', tag: 'relief_low_stock-stock-fresh' },
     { title: 'New hazard report needs review', body: 'Open UniGuard to review the alert.', severity: 'warning',
-      url: './index.html?incident=intake#incidents', recipient_id: 'local', tag: 'report_review-intake' }
+      url: './index.html?incident=intake#incidents', recipient_id: 'local', tag: 'report_review-intake' },
+    { title: 'Fire SOS awareness — NOT DISPATCHED', body: 'Awareness only. Your unit has NOT been dispatched. Await LDRRMO coordination; check the Notifications page.', severity: 'emergency',
+      url: './index.html#notifications', recipient_id: 'bfp', tag: 'sos_unit_awareness-sos-log' }
   ]);
   const burstPushes = pushPayloads.filter(x => x.recipient_id.startsWith('burst-'));
   assert.equal(burstPushes.length, burstRows.length);
@@ -238,13 +247,13 @@ try {
     assert.ok(burstPushes.some(x => x.recipient_id === job.user_id), job.user_id);
   }
   assert.deepEqual(smsJobs.sort(), ['gap-job', 'sos-job']);
-  for (const [id, channel] of [['bfp-job', 'push'], ['review-job', 'push'], ['confirmed-job', 'push'], ['sos-job', 'sms'], ['gap-job', 'sms'], ['stock-push', 'push']]) {
+  for (const [id, channel] of [['bfp-job', 'push'], ['review-job', 'push'], ['confirmed-job', 'push'], ['sos-job', 'sms'], ['gap-job', 'sms'], ['stock-push', 'push'], ['aware-job', 'push']]) {
     assert.deepEqual(finished.get(id), { channel, outcome: 'sent' });
   }
-  for (const id of ['foreign-job', 'alternate-job', 'removed-job', 'stale-job', 'acknowledged-job', 'stock-no-push', 'stock-read', 'stock-unauthorized']) {
+  for (const id of ['foreign-job', 'alternate-job', 'removed-job', 'stale-job', 'acknowledged-job', 'stock-no-push', 'stock-read', 'stock-unauthorized', 'aware-wrong-role', 'aware-wrong-unit', 'aware-closed']) {
     assert.deepEqual(finished.get(id), { channel: null, outcome: 'cancelled' });
   }
-  console.log('PASS Emergency worker drains a multi-role SOS alert queue in one invocation while preserving role-scoped push and SMS fallback.');
+  console.log('PASS All disaster-unit awareness pushes preserve role scoping, skip resolved or unauthorized units, and retain batch delivery/SMS fallback.');
 } finally {
   globalThis.fetch = oldFetch;
   webpush.sendNotification = oldSend;
