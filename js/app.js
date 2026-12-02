@@ -62,7 +62,7 @@
     role: 'citizen', view: 'mobile', route: 'home', openId: null,
     offline: false, sevFilter: 'all', incBrgyFilter: 'All', incHazardFilter: 'All', centerFilter: 'all', readNotifs: false,
     corr: {}, declareArmed: false, loading: false, error: null, syncNote: '',
-    barangays: [], users: [], audit: [], responders: [],
+    barangays: [], users: [], audit: [], responders: [], responderPicks: new Map(),
     /* activity log filters (module H) */
     auditQ: '', auditEntity: 'All', auditActor: 'All', auditFrom: '', auditTo: '',
     /* incident queue sort: 'default' (newest first) or 'priority' (severity,
@@ -104,7 +104,7 @@
       ? S.session.barangay
       : (S.barangays[0] ? S.barangays[0].name : '');
   /* ------------------------------------------------------------------ toast */
-  function toast(msg, tone) {
+  function toast(msg, tone, notice) {
     tone = tone || 'info';
     /* an Error object, or a raw server / browser message, never reaches the
        screen as-is: log it, show plain language. Our own sentences pass. */
@@ -116,7 +116,7 @@
     msg = String(msg == null ? '' : msg);
     const live = Array.prototype.filter.call(toasts.children, (x) => !x.__leaving);
     /* the same message again: refresh its timer and count it, don't stack */
-    const same = live.find((x) => x.__msg === msg);
+    const same = live.find((x) => x.__msg === msg && x.__notice?.id === notice?.id);
     if (same) {
       same.__count = (same.__count || 1) + 1;
       const n = same.querySelector('.ug-toast-count');
@@ -135,13 +135,19 @@
     const maxToasts = (typeof window !== 'undefined' && window.innerWidth <= 640) ? 1 : 3;
     while (stillLive.length >= maxToasts) dismissToast(stillLive.shift());
     const el = document.createElement('div');
-    el.className = 'ug-toast ug-toast--' + tone;
+    el.className = 'ug-toast ug-toast--' + tone + (notice ? ' ug-toast--response-team' : '');
+    el.__notice = notice;
     el.__msg = msg;
     el.style.cursor = 'pointer';
     el.setAttribute('title', 'Tap to dismiss');
     el.addEventListener('click', () => dismissToast(el));
     const ic = tone === 'emergency' ? 'alert' : tone === 'prepared' ? 'check' : tone === 'warning' ? 'clock' : 'info';
-    el.innerHTML = UG.icon(ic, 16) + '<span>' + UG_UTIL.esc(msg) + '</span><span class="ug-toast-count"></span>';
+    el.innerHTML = UG.icon(ic, 16) + (notice
+      ? '<div><strong>' + UG_UTIL.esc(msg) + '</strong><p>' + UG_UTIL.esc(notice.body) + '</p></div>' +
+        '<button type="button" data-act="open-notification" data-id="' + UG_UTIL.esc(notice.id) +
+        '" data-report="' + UG_UTIL.esc(notice.report_id || '') + '" data-sos="' + UG_UTIL.esc(notice.sos_id || '') + '">View response</button>'
+      : '<span>' + UG_UTIL.esc(msg) + '</span><span class="ug-toast-count"></span>');
+    if (notice) el.querySelector('button').addEventListener('click', () => dismissToast(el));
     toasts.appendChild(el);
     armToast(el);
   }
@@ -157,7 +163,7 @@
   }
   function armToast(el) {
     clearTimeout(el.__timer);
-    el.__timer = setTimeout(() => dismissToast(el), 3200);
+    el.__timer = setTimeout(() => { if (el.contains(document.activeElement)) armToast(el); else dismissToast(el); }, el.__notice ? 12000 : 3200);
   }
   function dismissToast(el) {
     if (!el || el.__leaving) return;
@@ -168,6 +174,43 @@
     el.style.transform = 'translateY(-6px)';
     setTimeout(() => el.remove(), 320);
   }
+  const isResponseTeamNotice = (n) => /^response_team_(assigned|completed|declined|sos_progress|sos_resolved)$/.test(n.type || '');
+  let responseNoticeScope = null;
+  let responseNoticesLoaded = false;
+  let seenResponseNotices = new Set();
+
+  function syncResponseNoticeScope() {
+    const next = S.session && [S.session.id, S.session.role, S.session.dispatch_unit_id, S.session.barangay_id, S.session.superAdmin].join(':');
+    if (next === responseNoticeScope) return;
+    responseNoticeScope = next;
+    responseNoticesLoaded = false;
+    seenResponseNotices = new Set();
+    toasts?.querySelectorAll('.ug-toast--response-team').forEach((el) => { clearTimeout(el.__timer); el.remove(); });
+  }
+
+  function showResponseTeamNotice(n) {
+    syncResponseNoticeScope();
+    if (!S.session || !n.id || !(n.report_id || n.sos_id) || !isResponseTeamNotice(n) || seenResponseNotices.has(n.id)) return;
+    seenResponseNotices.add(n.id);
+    if (n.type === 'response_team_sos_resolved') {
+      toasts?.querySelectorAll('.ug-toast--response-team').forEach(el => {
+        if (el.__notice?.sos_id === n.sos_id && el.__notice?.type === 'response_team_sos_progress') dismissToast(el);
+      });
+    }
+    if (!S.session.superAdmin) toast(n.title, n.tone === 'prepared' ? 'prepared' : 'warning', n);
+  }
+
+  function syncResponseTeamNotices(rows) {
+    syncResponseNoticeScope();
+    if (!S.session || !Array.isArray(rows)) return;
+    const updates = rows.filter(isResponseTeamNotice);
+    if (responseNoticesLoaded) {
+      updates.filter(n => n.unread ?? !n.read_at).slice().reverse().forEach(showResponseTeamNotice);
+    }
+    updates.forEach(n => seenResponseNotices.add(n.id));
+    responseNoticesLoaded = true;
+  }
+
   /* expose the controller hooks the feature modules (settings, relief) reach
      for. These are assigned once on boot; the modules guard with typeof so a
      missed assignment never throws. */
@@ -255,6 +298,7 @@
     }
   }
   function renderNow(focusField) {
+    syncResponseNoticeScope();
     const retainedFocus = focusField ? null : focusedControl();
     applyPortal();
     /* Sidebar scroll position preservation. The DOCX reports a recurring
@@ -710,6 +754,13 @@
     }
   }
 
+  async function refreshResponderRoster(owner) {
+    const rows = await Repo.listResponders();
+    if (S.session !== owner) return;
+    S.responders = UG.DATA.responders = rows;
+    S.responderRosterError = '';
+  }
+
   async function loadRouteData(route) {
     const owner = S.session;
     if (!owner || guardRoute(route) !== route) return;
@@ -743,12 +794,14 @@
        directory + unit list + open support requests so the screens have
        data without a separate RPC per render. */
     if (route === 'response-team' || route === 'dispatch-units') {
-      try {
-        if (typeof Repo !== 'undefined' && Repo.loadDispatchDirectory) {
-          await Repo.loadDispatchDirectory();
-        }
-      } catch (e) {}
-      render();
+      await Promise.allSettled([
+        Repo.loadDispatchDirectory(),
+        route === 'response-team' && refreshResponderRoster(owner).catch((error) => {
+          if (S.session === owner) S.responderRosterError = error.message || 'Could not load the responder roster.';
+        })
+      ]);
+      if (S.session === owner && S.route === route) render();
+      return;
     }
     /* Hotlines page: load pending change requests so the Super Admin queue
        and the LGU/BO "Your pending requests" section both render with live
@@ -894,7 +947,7 @@
     if (initialSos && S.route === 'sos') {
       const id = initialSos;
       initialSos = null;
-      APP_ACTIONS['open-sos-detail']({ id });
+      await APP_ACTIONS['open-sos-detail']({ id });
     }
     if (S.session !== owner) return;
     /* Audit F-03: with no server, keep what the PWA cache restored instead of
@@ -1035,11 +1088,14 @@
     UG_ALARM.stopPendingSos();
     Repo.resetScopedData();
     S.myReportPage = null;
+    resetSosArchiveState();
     S.corrBusy = null;
     S.nearNotice = '';
     S.users = null;
     S.audit = null;
     S.responders = [];
+    S.responderPicks.clear();
+    S.responderRosterError = '';
     S.auth = blankAuth();
     S.auth.notice = notice;
     go('home');
@@ -1058,6 +1114,8 @@
       Repo.resetScopedData();
       S.lastOpen = null;
       S.responders = [];
+      S.responderPicks.clear();
+      S.responderRosterError = '';
       S.loading = false;
       S.error = null;
       S.draft = blankAdvisory(session);
@@ -1067,6 +1125,7 @@
       S.declaring = false;
       S.declarationRequestId = null;
       S.myReportPage = null;
+      resetSosArchiveState();
       S.corrBusy = null;
       S.nearNotice = '';
       S.users = null;
@@ -2031,6 +2090,44 @@
     toast(message + (results.length ? ' ' + results.join(', ') + '.' : ''), delivery?.failed ? 'warning' : level);
   }
 
+  let sosDetailRequest = 0;
+  let sosArchiveTimer;
+  function resetSosArchiveState() {
+    clearTimeout(sosArchiveTimer);
+    S.sosArchive = null;
+    S.sosFilter = 'all';
+    S.sosSearch = '';
+  }
+  function searchSosArchive(delay = 0) {
+    clearTimeout(sosArchiveTimer);
+    const owner = S.session;
+    S.sosArchive = null;
+    if (S.sosFilter !== 'resolved' || !Repo.client()) return;
+    const archive = { owner, rows: [], more: false, loading: true, loaded: false, query: (S.sosSearch || '').trim() };
+    S.sosArchive = archive;
+    sosArchiveTimer = setTimeout(() => {
+      if (S.sosArchive === archive && S.session === owner) loadSosArchive(archive);
+    }, delay);
+  }
+
+  async function loadSosArchive(archive, append = false) {
+    archive.loading = true;
+    archive.error = '';
+    render();
+    try {
+      const before = append ? archive.rows[archive.rows.length - 1] : null;
+      const page = await Repo.listResolvedSosPage(archive.query, before);
+      archive.rows = (append ? archive.rows : []).concat(page.rows);
+      archive.more = page.more;
+      archive.loaded = true;
+    } catch (error) {
+      archive.error = error.message || 'Could not load the resolved SOS records.';
+    } finally {
+      archive.loading = false;
+      if (S.session === archive.owner && S.sosArchive === archive && S.route === 'sos') render();
+    }
+  }
+
   const APP_ACTIONS = {
     nav: (d) => {
       S.bgMenu = false;   /* the staff phone menu closes after a choice */
@@ -2090,9 +2187,28 @@
       render();
       loadDispatchesFor(d.id);
     },
-    'open-sos-detail': (d) => { UG_SOS.sosDetailModal(S, d.id); },
-    'sos-filter': (d) => { S.sosFilter = d.v; render(); },
-    'sos-search-clear': () => { S.sosSearch = ''; render(); },
+    'open-sos-detail': async ({ id }) => {
+      const request = ++sosDetailRequest;
+      const owner = S.session;
+      const route = S.route;
+      const current = () => S.session === owner && S.route === route && request === sosDetailRequest;
+      let row = (UG.DATA.sosLog || []).find((entry) => entry.id === id);
+      if (!row && S.sosArchive?.owner === owner) row = S.sosArchive.rows.find((entry) => entry.id === id);
+      try {
+        if (!row) row = await Repo.loadSosRecord(id);
+        if (!current()) return;
+        if (row) UG_SOS.sosDetailModal(S, id, row);
+        else toast('This SOS record is unavailable to your account.', 'warning');
+      } catch (error) {
+        if (current()) toast(error.message || 'Could not open the SOS record.', 'warning');
+      }
+    },
+    'sos-filter': ({ v }) => { S.sosFilter = v; searchSosArchive(); render(); },
+    'sos-search-clear': () => { S.sosSearch = ''; searchSosArchive(); render(); },
+    'sos-archive-older': () => {
+      const archive = S.sosArchive;
+      if (archive?.owner === S.session && !archive.loading) return loadSosArchive(archive, archive.more);
+    },
     /* the tap itself unlocks browser audio; play a short SOS so they hear it works */
     'sos-dock': () => { UG_SOS.toggleDock(); },
     /* dismiss a glass notice (UG.note); it stays hidden until its content changes */
@@ -3651,6 +3767,7 @@
     'open-notification': async (d) => {
       /* every tap marks the row read; a row with a link also opens it */
       S.notifPanel = false;
+      if (S.role === 'dispatch_team' && d.report) return UG_DISPATCH.actions['dispatch-notif-open'](d);
       const n = (UG.DATA.notifications || []).find((x) => x.id === d.id);
       if (n) n.unread = false;
       if (d.id) {
@@ -3671,11 +3788,7 @@
       } else if (d.sos) {
         /* staff: the SOS log, then that SOS's detail; resident: their SOS screen */
         go('sos'); render();
-        if (staff) {
-          try { UG.DATA.sosLog = await Repo.listSos(); } catch (e) { }
-          render();
-          if ((UG.DATA.sosLog || []).some((x) => x.id === d.sos)) UG_SOS.sosDetailModal(S, d.sos);
-        }
+        if (staff) await APP_ACTIONS['open-sos-detail']({ id: d.sos });
       } else {
         render();
       }
@@ -4390,6 +4503,7 @@
 
     /* ---------------------- barangay official toggles a responder's duty status */
     'admin-responders-toggle': async (d) => {
+      const owner = S.session;
       try {
         /* Responders do not have a dedicated RPC; the official updates the row
            directly through RLS (responders_write policy, scoped to their
@@ -4397,14 +4511,14 @@
         const c = Repo.client();
         if (!c) { toast('Connect to the server to update the roster', 'warning'); return; }
         const { data: saved, error } = await c.from('responders').update({ status: d.next })
-          .eq('id', d.id).select('id');
+          .eq('id', d.id).eq('active', true).neq('status', 'on_duty').select('id');
         if (error) throw new Error(error.message);
         /* row security refuses silently: nothing saved means not allowed */
-        if (!saved || !saved.length) throw new Error('This responder could not be updated. They may belong to another barangay.');
+        if (S.session !== owner) return;
+        if (!saved || !saved.length) throw new Error('This responder is on duty or is no longer in your active roster.');
         toast('Responder status updated', 'prepared');
-        S.responders = await Repo.listResponders(); UG.DATA.responders = S.responders;
-        render();
-      } catch (e) { toast(e.message, 'warning'); }
+        await APP_ACTIONS['load-responders']();
+      } catch (e) { if (S.session === owner) toast(e.message, 'warning'); }
     },
 
     'admin-export-users': () => UG_EXPORTS.run('admin-export-users'),
@@ -4490,6 +4604,8 @@
       /* the per-entity open action */
       const openAct = {
         reports: 'open-incident',
+        sos_log: 'open-sos-detail',
+        sos_alerts: 'open-sos-detail',
         emergency_hotlines: 'open-hotline-detail',
         evacuation_centers: 'center-detail',
         road_status: 'rs-detail',
@@ -4521,7 +4637,8 @@
       if (!ok) return;
       try {
         const res = await Repo.updateSosStatus(d.id, 'acknowledged');
-        if (res && res.already) toast('Your acknowledgment was recorded', 'prepared');
+        if (res?.status === 'resolved') toast('This SOS is already resolved', 'info');
+        else if (res?.already) toast('Your acknowledgment was recorded', 'prepared');
         else toast('SOS acknowledged — ' + (x.profile_name || 'the sender') + ' has been told help is on it', 'prepared');
       }
       catch (e) { toast(e.message, 'warning'); }
@@ -4531,7 +4648,14 @@
 
     'sos-resolve': async (d) => {
       if (S.session && S.session.superAdmin) { toast('Duty officers resolve SOS. You can follow it in the SOS log.', 'info'); return; }
-      try { await Repo.updateSosStatus(d.id, 'resolved'); toast('SOS marked resolved', 'prepared'); }
+      const owner = S.session;
+      const confirmed = await UG_FEATURES.confirm({
+        title: 'Resolve this SOS?',
+        message: 'This closes the SOS and any open assignments for everyone involved.',
+        confirmLabel: 'Resolve SOS'
+      });
+      if (!confirmed || S.session !== owner) return;
+      try { await Repo.updateSosStatus(d.id, 'resolved'); toast('SOS resolved for everyone involved', 'prepared'); }
       catch (e) { toast(e.message, 'warning'); }
       try { if (Repo.client()) UG.DATA.sosLog = await Repo.listSos(); } catch (e) { }
       render();
@@ -4607,24 +4731,72 @@
       });
     },
 
-    'load-responders': async () => {
-      try {
-        S.responders = await Repo.listResponders();
-        UG.DATA.responders = S.responders;
-        toast(S.responders.length ? S.responders.length + ' responder units available' : 'No responder units configured yet',
-          S.responders.length ? 'info' : 'warning');
-      } catch (e) { toast(e.message, 'warning'); }
-      render();
+    'responder-add': () => {
+      const owner = S.session;
+      if (!requireRole(['barangay_official']) || !owner.barangay_id) return;
+      const c = Repo.client();
+      if (!c) { toast('Connect to UniGuard to add a responder', 'warning'); return; }
+      UG_FEATURES.modal({
+        title: 'Add responder',
+        body: '<label class="ug-field"><span class="ug-lab">Full name</span><input class="ug-in" data-roster-name maxlength="120" required></label>' +
+          '<label class="ug-field"><span class="ug-lab">Phone (optional)</span><input class="ug-in" type="tel" data-roster-phone maxlength="40"></label>',
+        footer: '<button class="ug-btn" data-modal-close>Cancel</button><button class="ug-btn ug-btn--signal" data-roster-save>Add responder</button>',
+        onMount: (wrap, close) => {
+          const nameInput = wrap.querySelector('[data-roster-name]');
+          const save = wrap.querySelector('[data-roster-save]');
+          nameInput.focus();
+          save.addEventListener('click', async () => {
+            if (S.session !== owner || save.disabled) return;
+            const name = nameInput.value.trim();
+            if (!name) { toast('Enter the responder’s full name', 'warning'); nameInput.focus(); return; }
+            save.disabled = true;
+            try {
+              const { data, error } = await c.from('responders').insert({
+                name, contact: wrap.querySelector('[data-roster-phone]').value.trim(),
+                unit: 'Barangay Response Team', barangay_id: owner.barangay_id
+              }).select().single();
+              if (error) throw error;
+              close();
+              if (S.session !== owner) return;
+              S.responders = UG.DATA.responders = (UG.DATA.responders || []).concat(data);
+              toast('Responder added to the roster', 'prepared');
+              await APP_ACTIONS['load-responders']();
+            } catch (error) {
+              if (S.session === owner) toast(error.message || 'Could not add the responder', 'warning');
+            } finally { save.disabled = false; }
+          });
+        }
+      });
     },
 
-    'assign-responder': async (d) => {
-      const sel = q('[data-field="assignResponder"]');
+    'load-responders': async () => {
+      const owner = S.session;
+      try {
+        await refreshResponderRoster(owner);
+      } catch (e) {
+        if (S.session !== owner) return;
+        S.responderRosterError = e.message || 'Could not load the responder roster.';
+        toast(S.responderRosterError, 'warning');
+      }
+      if (S.session === owner) render();
+    },
+
+    'assign-responder': async (d, button) => {
+      const owner = S.session;
+      if (!requireRole(['barangay_official', 'lgu_ldrrmc']) || isSuperAdmin() || button?.disabled) return;
+      const picker = button?.closest('[data-responder-picker]');
+      const sel = picker?.querySelector('[data-field="assignResponder"]');
       if (!sel || !sel.value) { toast('Pick a responder unit first', 'warning'); return; }
+      button.disabled = sel.disabled = true;
       try {
         await Repo.assignResponder(d.id, sel.value);
-        toast('Responder assigned', 'prepared');
-      } catch (e) { toast(e.message, 'warning'); }
-      render();
+        if (S.session === owner) {
+          S.responderPicks.delete(picker.dataset.responderPicker);
+          toast('Responder assigned', 'prepared');
+        }
+      } catch (e) { if (S.session === owner) toast(e.message, 'warning'); }
+      finally { button.disabled = sel.disabled = false; }
+      if (S.session === owner) await APP_ACTIONS['load-responders']();
     },
 
     /* ----------------------------- A1 / A2 / B4 / D2 / D3 (dispatch team features) */
@@ -6009,6 +6181,7 @@
     }
     /* resident pages (js/resident.js): data-field="rw.<state key>" */
     if (f.indexOf('tplv.') === 0) { S.tpl = Object.assign({}, S.tpl); S.tpl.vals = Object.assign({}, S.tpl.vals, { [f.slice(5)]: v }); S.tpl.missing = []; render(f); return; }
+    if (f === 'rw.sosSearch') { S.sosSearch = v; searchSosArchive(250); render(f); return; }
     if (f.indexOf('rw.') === 0) { S[f.slice(3)] = v; render(f); return; }
     if (f === 'advTitle') { S.draft.title = v; render(f); return; }
     if (f === 'advMsg') { S.draft.msg = v; render(f); return; }
@@ -6080,7 +6253,14 @@
     else if (f === 'auditEntity' || f === 'auditActor' || f === 'auditFrom' || f === 'auditTo'
           || f === 'auditRole' || f === 'auditAction' || f === 'auditBarangay') { S[f] = v; S.auditPage = 1; render(); return; }
     else if (f === 'auditQ') return;
-    else if (f === 'assignResponder') return;
+    else if (f === 'assignResponder') {
+      const key = el.closest('[data-responder-picker]')?.dataset.responderPicker;
+      if (key) {
+        if (v) S.responderPicks.set(key, v);
+        else S.responderPicks.delete(key);
+      }
+      return;
+    }
     else return;
     render();
   });
@@ -6378,6 +6558,7 @@
   Repo.onChange(() => {
     if (!S.session) return;
     syncSosAlarm();
+    UG_SOS.syncOpenDetails(UG.DATA.sosLog);
     render();
     /* an open report whose history is not loaded yet (opened from a
        notification or a link) or whose status changed: (re)load it */
@@ -6392,6 +6573,7 @@
       if (Repo.state.source === 'supabase' && !Repo.state.resourceSync.notifications?.failed &&
           hasSameScope(S.session, Auth.state.session)) {
         UG_NOTIF_STORE.mergeAll(UG.DATA.notifications);
+        syncResponseTeamNotices(UG.DATA.notifications);
       }
       try { UG_URGENT.scan(); } catch (e) { }
       alarmOnNew();
@@ -6449,8 +6631,7 @@
       const team = newN.some((n) => n.type === 'dispatch');
       kind = sos ? 'sos' : newInc.length ? newInc[0].hazard : team ? 'dispatch' : null;
     } else if (sup) {
-      const emergency = newInc.filter((i) => i.sev === 'emergency');
-      kind = emergency.length ? emergency[0].hazard : needsDispatch ? 'attention' : newCr.length ? 'admin' : null;
+      kind = newCr.length ? 'admin' : null;
     } else if (role === 'lgu_ldrrmc') {
       kind = sos ? 'sos' : newInc.length ? newInc[0].hazard : needsDispatch ? 'attention' : newN.some((n) => n.type === 'dispatch') ? 'dispatch' : null;
     }
@@ -6463,8 +6644,7 @@
   function instantAlarm(table, row) {
     if (!S.session || !row || !alarmSeen) return;
     const role = S.session.role;
-    if (role === 'dispatch_team') return;
-    const sup = !!S.session.superAdmin;
+    if (role === 'dispatch_team' || S.session.superAdmin) return;
     let key = '', kind = null;
     if (table === 'notifications') {
       if (row.user_id && S.session.id && row.user_id !== S.session.id) return;
@@ -6482,7 +6662,6 @@
       key = 'r' + row.id;
       if (role === 'citizen' || alarmSeen.has(key)) return;
       if (role === 'barangay_official' && S.session.barangay_id && row.barangay_id && row.barangay_id !== S.session.barangay_id) return;
-      if (sup && row.severity !== 'emergency') return;
       kind = row.hazard_type || 'report';
     }
     if (key) alarmSeen.add(key);
@@ -6532,14 +6711,22 @@
 
   document.addEventListener('ug:realtime', (e) => {
     const d = e.detail || {};
-    if ((d.table === 'report_dispatches' || d.table === 'dispatch_track_points') && S.session &&
-        (S.route === 'report-detail' || S.route === 'incident') && S.openId) {
-      const openInc = (UG.DATA.incidents || []).find((i) => S.openId === i.id || S.openId === i.uuid);
-      if (openInc && openInc.uuid && (d.table === 'dispatch_track_points' || !d.row || d.row.report_id === openInc.uuid)) {
-        Repo.loadDispatches(openInc.uuid).catch(() => {});
-      }
+    const openReport = ['report-detail', 'incident'].includes(S.route) && Repo.findReport(S.openId);
+    if (S.session && openReport?.uuid && (d.table === 'dispatch_track_points' ||
+        (d.table === 'report_dispatches' && (!d.row || d.row.report_id === openReport.uuid)) ||
+        (d.table === 'notifications' && d.row?.report_id === openReport.uuid && isResponseTeamNotice(d.row)))) {
+      Repo.loadDispatches(openReport.uuid).catch(() => {});
     }
     if (d.type === 'INSERT') instantAlarm(d.table, d.row);
+    if (S.session && d.table === 'sos_log' && d.type === 'UPDATE' && d.row?.status === 'resolved') {
+      const current = (UG.DATA.sosLog || []).find(row => row.id === d.row.id);
+      if (current) {
+        Object.assign(current, Repo.toSos({ ...d.row, needs_receipt: false }));
+        syncSosAlarm();
+        UG_SOS.syncOpenDetails([current]);
+        render();
+      }
+    }
     if (d.table === 'sos_log' && d.type === 'INSERT' && S.session && d.row && d.row.requires_staff_receipt &&
         d.row.status === 'sent' && d.row.user_id !== S.session.id) {
       const staff = S.session;
@@ -6571,7 +6758,8 @@
     if (d.table === 'notifications' && d.type === 'INSERT' && d.row && S.session && d.row.user_id === S.session.id) {
       const n = d.row;
       const loud = /^(sos|dispatch)/.test(String(n.type || '')) || n.tone === 'emergency';
-      if (!loud && n.title) toast(n.title + (n.body ? ' · ' + String(n.body).slice(0, 90) + (String(n.body).length > 90 ? '…' : '') : ''), n.tone === 'warning' ? 'warning' : 'info');
+      if (isResponseTeamNotice(n)) showResponseTeamNotice(n);
+      else if (!loud && n.title) toast(n.title + (n.body ? ' · ' + String(n.body).slice(0, 90) + (String(n.body).length > 90 ? '…' : '') : ''), n.tone === 'warning' ? 'warning' : 'info');
     }
     /* an emergency advisory (or emergency declaration) raises the alert
        card and its alarm the moment it is published, every portal but the
@@ -6594,6 +6782,7 @@
         if (/^(sos|dispatch|report_review|dispatch_gap|hazard_confirmed)-/.test(p.tag || '')) {
           if (S.session.role === 'dispatch_team') refreshDispatch();
           else Repo.scheduleRefresh(0);
+          if (S.session.superAdmin) return;
         }
         const kind = p.tag && p.tag.startsWith('dispatch-') ? 'dispatch' : /sos/i.test(p.title || '') ? 'sos' : ((p.title || '') + ' ' + (p.body || ''));
         try { UG_ALARM.play(kind, { force: p.severity === 'emergency' || kind === 'sos' }); } catch (err) { }
@@ -6996,6 +7185,7 @@
       return inc ? { incident: inc, units: respondingUnits(inc), sos: sosPinsFor(inc) } : null;
     },
     toast: toast,
+    syncResponseTeamNotices,
     go: go,
     loadRouteData: loadRouteData,
     refreshDispatch: refreshDispatch,

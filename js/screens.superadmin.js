@@ -118,7 +118,7 @@ const UG_SUPERADMIN = (function () {
   };
   /* records 'audit-open-record' can open in their own detail view */
   const OPENS_DETAIL = ['reports', 'emergency_hotlines', 'evacuation_centers', 'road_status', 'advisories',
-    'dispatch_units', 'relief_inventory', 'change_requests'];
+    'dispatch_units', 'relief_inventory', 'change_requests', 'sos_log', 'sos_alerts'];
   const ACTION_BUCKET_TEXT = { create: 'Create', edit: 'Edit / update', delete: 'Delete', verify: 'Verify', status: 'Status / dispatch', other: 'Other' };
   const actionBucket = (a) => UG_ADMIN.actionBucket(a || '');
 
@@ -231,12 +231,13 @@ const UG_SUPERADMIN = (function () {
      own, see Repo.listSuperAudit) with any newer ones from the shared list */
   let superLog = null;
   function activityLog() {
+    if (st.activity?.loaded) return st.activity.rows;
     if (st.actRole !== ACT_ROLE || !superLog) return audit();
     const mine = audit().filter((a) => a.actor_role === ACT_ROLE);
     const seen = new Set(mine.map((a) => a.id));
     return mine.concat(superLog.filter((a) => !seen.has(a.id))).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 500);
   }
-  const auditRow = (id) => audit().find((x) => x.id === id) || (superLog || []).find((x) => x.id === id);
+  const auditRow = (id) => st.activity?.rows.find((x) => x.id === id) || audit().find((x) => x.id === id) || (superLog || []).find((x) => x.id === id);
   const reports = () => D().incidents || [];
   const sosLog = () => D().sosLog || [];
   const barangays = () => S().barangays || [];
@@ -326,19 +327,53 @@ const UG_SUPERADMIN = (function () {
       (st.accStatus === 'all' || (st.accStatus === 'disabled' ? !!u.disabled : !u.disabled)) &&
       (!q || [u.full_name, u.email, u.barangay].some((f) => String(f || '').toLowerCase().indexOf(q) !== -1)));
   }
-  function filteredAudit() {
-    const q = st.actQ.trim().toLowerCase();
-    return activityLog().filter((a) => {
-      if (st.actRole !== 'all' && (st.actRole === 'system' ? !!a.actor_id : a.actor_role !== st.actRole)) return false;
-      if (st.actEntity !== 'all' && a.entity !== st.actEntity) return false;
-      if (st.actAction !== 'all' && actionBucket(a.action) !== st.actAction) return false;
-      if (st.actActor !== 'all' && actorName(a) !== st.actActor) return false;
-      if (st.actBarangay !== 'all' && (a.actor_barangay || '') !== st.actBarangay) return false;
+  const activityParams = (filters) => ({ from: filters.actFrom, to: filters.actTo, role: filters.actRole });
+
+  function activityHistory() {
+    if (!Repo.client()) return null;
+    const params = activityParams(st);
+    const key = JSON.stringify(params);
+    if (st.activity?.key === key) return st.activity;
+    const history = { key, params, rows: [], loading: true, more: false, loaded: false, error: '' };
+    st.activity = history;
+    const state = st;
+    Promise.resolve().then(() => {
+      if (st === state && st.activity === history) loadActivityHistory(history);
+    });
+    return history;
+  }
+
+  async function loadActivityHistory(history, append = false) {
+    const owner = S().session;
+    history.loading = true;
+    history.error = '';
+    try {
+      const before = append ? history.rows[history.rows.length - 1] : null;
+      const page = await Repo.listAuditPage({ ...history.params, before });
+      history.rows = (append ? history.rows : []).concat(page.rows);
+      history.more = page.more;
+      history.loaded = true;
+    } catch (error) {
+      history.error = error.message || 'Could not load the activity log.';
+    } finally {
+      history.loading = false;
+      if (S().session === owner && st.activity === history) render();
+    }
+  }
+
+  function filteredAudit(rows = activityLog(), filters = st) {
+    const q = filters.actQ.trim().toLowerCase();
+    return rows.filter((a) => {
+      if (filters.actRole !== 'all' && (filters.actRole === 'system' ? !!a.actor_id : a.actor_role !== filters.actRole)) return false;
+      if (filters.actEntity !== 'all' && a.entity !== filters.actEntity) return false;
+      if (filters.actAction !== 'all' && actionBucket(a.action) !== filters.actAction) return false;
+      if (filters.actActor !== 'all' && actorName(a) !== filters.actActor) return false;
+      if (filters.actBarangay !== 'all' && (a.actor_barangay || '') !== filters.actBarangay) return false;
       /* compare by the local calendar day (timestamps are stored in UTC) */
       const t = new Date(a.created_at);
       const day = isNaN(t.getTime()) ? '' : isoDayLocal(t);
-      if (st.actFrom && day < st.actFrom) return false;
-      if (st.actTo && day > st.actTo) return false;
+      if (filters.actFrom && day < filters.actFrom) return false;
+      if (filters.actTo && day > filters.actTo) return false;
       if (q && ![describe(a), a.action, actorName(a), a.entity, a.actor_barangay].some((x) => String(x || '').toLowerCase().indexOf(q) !== -1)) return false;
       return true;
     });
@@ -739,7 +774,7 @@ const UG_SUPERADMIN = (function () {
       '<div class="sa-acc-bar">' +
         '<label class="sa-search">' + li('search', 16, 'sa-muted') +
           '<input data-sa-field="query" value="' + esc(st.query) + '" placeholder="Search name, email or barangay" aria-label="Search accounts"></label>' +
-        '<div class="sa-acc-acts">' + exportMenu('export-accounts', 'accounts', !list.length, 'Only the current page is exported.') +
+        '<div class="sa-acc-acts">' + exportMenu('export-accounts', 'accounts', !Repo.client(), 'Exports every account matching these filters.') +
           '<button type="button" class="sa-btn-new"' + btn('sa-new') + '>' + li('userPlus', 16) + 'New account</button></div>' +
       '</div>' +
       '<div class="sa-acc-filters">' +
@@ -814,6 +849,7 @@ const UG_SUPERADMIN = (function () {
 
   /* ================================================================ activity */
   function activityView() {
+    const history = activityHistory();
     const all = activityLog();
     const list = filteredAudit();
     const pages = Math.max(1, Math.ceil(list.length / PAGE));
@@ -848,10 +884,9 @@ const UG_SUPERADMIN = (function () {
     return '<div class="sa-pad sa-pt6">' +
       '<div class="sa-act-bar"><p class="sa-act-count">' + (list.length === all.length ? all.length + ' entries' : list.length + ' of ' + all.length + ' entries') +
         (st.actRole === 'all' ? '' : ' · ' + esc(st.actRole === 'system' ? 'System' : ROLE_TEXT[st.actRole] || st.actRole) + ' only') +
-        /* audit F-26: the feed and calendar hold the newest 500 entries only */
-        (all.length >= 500 ? ' · newest 500 loaded; older days are not counted' : '') + '</p>' +
+        (history?.more ? ' · older entries available' : '') + '</p>' +
         '<div class="sa-act-btns"><button type="button" class="sa-refresh"' + btn('sa-act-refresh') + (st.refreshing ? ' disabled' : '') + '>' + li('refresh', 14, st.refreshing ? 'sa-spin' : '') + 'Refresh</button>' +
-          exportMenu('export-activity', 'activity', !list.length, 'Only the entries that match the filters are exported.', true) + '</div></div>' +
+          exportMenu('export-activity', 'activity', !Repo.client(), 'Exports every entry matching these filters.', true) + '</div></div>' +
       '<div class="sa-card sa-act-filters">' +
         '<div class="sa-act-frow"><div class="sa-presets" role="group" aria-label="Quick date range">' + PRESETS.map((p) =>
           '<button type="button" class="' + (activePreset === p[1] ? 'is-on' : '') + '"' + btn('sa-act-preset', { days: p[0] }) + ' aria-pressed="' + (activePreset === p[1]) + '">' + p[1] + '</button>').join('') + '</div>' +
@@ -872,12 +907,16 @@ const UG_SUPERADMIN = (function () {
           '</div>' : '') +
         '</div>' +
       '</div>' +
-      '<p class="sa-act-help">Every change made by an account, newest first. Tap Open to go to the record.</p>' +
+      '<p class="sa-act-help">Entries appear newest first. Load older activity to search more entries, or choose a date range.</p>' +
+      (history?.loading ? '<p role="status">Loading activity…</p>' : '') +
+      (history?.error ? '<p role="status">' + esc(history.error) + ' <button type="button"' + btn('sa-act-older') + '>Retry</button></p>' : '') +
       '<div class="sa-card sa-act-list">' + rows +
         (!list.length ? '<p class="sa-empty">' + (all.length ? (st.actRole === ACT_ROLE && filterCount === 1 ? 'No Super Admin activity in these entries. Choose another role in More filters.' : 'Nothing matches these filters.') : 'No activity recorded yet.') + '</p>' : '') +
         (pageRows.length > SHORT ? '<button type="button" class="sa-more sa-more--act"' + btn('sa-act-all') + ' aria-expanded="' + st.allOnPage + '">' +
           (st.allOnPage ? 'Show fewer' : 'Show all ' + pageRows.length + ' on this page') + li('down', 14, st.allOnPage ? 'sa-rot' : '') + '</button>' : '') +
       '</div>' +
+      (history?.more && !history.error ? '<button type="button" class="sa-refresh"' + btn('sa-act-older') +
+        (history.loading ? ' disabled' : '') + '>Load older activity</button>' : '') +
       (list.length > PAGE ? '<div class="sa-pager"><span>Page ' + page + ' of ' + pages + ' · ' + list.length + ' entries match</span><span class="sa-pager-b">' +
         '<button type="button"' + btn('sa-act-page', { p: page - 1 }) + (page <= 1 ? ' disabled' : '') + '>Prev</button>' +
         '<button type="button"' + btn('sa-act-page', { p: page + 1 }) + (page >= pages ? ' disabled' : '') + '>Next</button></span></div>' : '') +
@@ -1091,19 +1130,32 @@ const UG_SUPERADMIN = (function () {
   }
 
   /* ================================================================ exports */
-  function exportAccounts(fmt) {
+  async function exportAccounts(fmt) {
     const X = UG_EXPORT;
     X.validateScope({ superAdmin: true });
-    const list = filteredAccounts();
-    const rows = list.map((u) => [u.full_name || '(no name)', u.email || '', u.phone || '',
+    const owner = S().session;
+    const params = { query: st.query, role: st.accRole, status: st.accStatus };
+    if (!Repo.client()) throw new Error('Connect to the server to export the account register.');
+    const list = new Map();
+    let total;
+    for (let page = 1; ; page++) {
+      const result = await Repo.adminAccountDirectory({ ...params, page });
+      if (S().session !== owner) throw new Error('The signed-in account changed.');
+      if (!result || (page > 1 && result.matched !== total)) throw new Error('The account directory changed. Retry the export.');
+      total = result.matched;
+      for (const account of result.rows) list.set(account.id, account);
+      if (page >= Math.max(1, Math.ceil(total / PAGE))) break;
+    }
+    if (list.size !== total) throw new Error('The account directory changed. Retry the export.');
+    const rows = [...list.values()].map((u) => [u.full_name || '(no name)', u.email || '', u.phone || '',
       roleLabel(roleKey(u)) + (u.unit_role ? ' (' + String(u.unit_role).replace('_', ' ') + ')' : ''),
       u.barangay || '', u.disabled ? 'Disabled' : 'Active', u.created_at || null]);
     /* audit F-29: never write an empty register (e.g. offline) */
-    if (!rows.length) throw new Error(Repo.client() ? 'No accounts match these filters, so there is nothing to export.' : 'Connect to the server to export the account register.');
+    if (!rows.length) throw new Error('No accounts match these filters, so there is nothing to export.');
     const columns = [{ label: 'Name', type: 'text', width: 24 }, { label: 'Email', type: 'text', width: 30 }, { label: 'Phone', type: 'id', width: 16 },
       { label: 'Role', type: 'status', width: 20 }, { label: 'Barangay', type: 'text', width: 18 }, { label: 'Status', type: 'status', width: 11 }, { label: 'Created', type: 'date', width: 14 }];
-    const filters = [st.accRole !== 'all' ? 'Role: ' + roleLabel(st.accRole) : '', st.accStatus !== 'all' ? 'Status: ' + (st.accStatus === 'active' ? 'Active' : 'Disabled') : '',
-      st.query.trim() ? 'Search: "' + st.query.trim() + '"' : ''].filter(Boolean);
+    const filters = [params.role !== 'all' ? 'Role: ' + roleLabel(params.role) : '', params.status !== 'all' ? 'Status: ' + (params.status === 'active' ? 'Active' : 'Disabled') : '',
+      params.query.trim() ? 'Search: "' + params.query.trim() + '"' : ''].filter(Boolean);
     const meta = X.buildMetadata({ title: 'User Management', kind: 'User Account Register', module: 'Super Admin · Accounts',
       scope: 'All accounts visible to the Super Admin', filters: filters, count: rows.length, countLabel: 'Accounts listed', personalData: true, period: '' });
     const filename = X.buildFilename({ type: 'User Accounts', ext: fmt });
@@ -1112,23 +1164,36 @@ const UG_SUPERADMIN = (function () {
     return UG_PDF.formal({ meta: meta, landscape: true, filename: filename,
       subtitle: 'Accounts, their role, barangay assignment and status.', blocks: [{ type: 'table', name: 'Accounts', columns: columns, rows: rows }] });
   }
-  function exportActivity(fmt) {
+  async function exportActivity(fmt) {
     const X = UG_EXPORT;
     X.validateScope({ superAdmin: true });
-    const list = filteredAudit();
+    const owner = S().session;
+    const filtersAtStart = { ...st };
+    const params = activityParams(filtersAtStart);
+    const list = [];
+    let before = null;
+    for (;;) {
+      const page = await Repo.listAuditPage({ ...params, before });
+      if (S().session !== owner) throw new Error('The signed-in account changed.');
+      list.push(...filteredAudit(page.rows, filtersAtStart));
+      if (!page.more) break;
+      const last = page.rows[page.rows.length - 1];
+      if (!last || last.id === before?.id) throw new Error('Could not read the full activity log. Retry the export.');
+      before = last;
+    }
     const rows = list.map((a) => [a.created_at || null, actorName(a), ROLE_TEXT[a.actor_role || ''] || a.actor_role || 'System', a.actor_barangay || '',
       ENTITY_TEXT[a.entity] || a.entity || '', a.action || '', describe(a)]);
     if (!rows.length) throw new Error('No activity matches these filters, so there is nothing to export.');
     const columns = [{ label: 'When', type: 'datetime', width: 15 }, { label: 'Who', type: 'text', width: 18 }, { label: 'Role', type: 'status', width: 13 },
       { label: 'Barangay', type: 'text', width: 14 }, { label: 'Record', type: 'text', width: 14 }, { label: 'Action', type: 'text', width: 16 }, { label: 'What changed', type: 'longtext', width: 46 }];
-    const filters = [st.actRole !== 'all' ? 'Role: ' + (ROLE_TEXT[st.actRole] || 'System') : '', st.actEntity !== 'all' ? 'Record: ' + (ENTITY_TEXT[st.actEntity] || st.actEntity) : '',
-      st.actAction !== 'all' ? 'Action: ' + ACTION_BUCKET_TEXT[st.actAction] : '', st.actActor !== 'all' ? 'Changed by: ' + st.actActor : '',
-      st.actBarangay !== 'all' ? 'Barangay: ' + st.actBarangay : '', st.actQ.trim() ? 'Search: "' + st.actQ.trim() + '"' : ''].filter(Boolean);
+    const filters = [filtersAtStart.actRole !== 'all' ? 'Role: ' + (ROLE_TEXT[filtersAtStart.actRole] || 'System') : '', filtersAtStart.actEntity !== 'all' ? 'Record: ' + (ENTITY_TEXT[filtersAtStart.actEntity] || filtersAtStart.actEntity) : '',
+      filtersAtStart.actAction !== 'all' ? 'Action: ' + ACTION_BUCKET_TEXT[filtersAtStart.actAction] : '', filtersAtStart.actActor !== 'all' ? 'Changed by: ' + filtersAtStart.actActor : '',
+      filtersAtStart.actBarangay !== 'all' ? 'Barangay: ' + filtersAtStart.actBarangay : '', filtersAtStart.actQ.trim() ? 'Search: "' + filtersAtStart.actQ.trim() + '"' : ''].filter(Boolean);
     const meta = X.buildMetadata({ title: 'Activity Log', kind: 'System Activity Log Report', module: 'Super Admin · Activity',
-      scope: 'Barangay Officials, LDRRMO Staff, the Super Admin and Dispatch Teams', from: st.actFrom, to: st.actTo,
-      period: (st.actFrom || st.actTo) ? X.periodLabel(st.actFrom, st.actTo) : 'All loaded entries',
+      scope: 'Barangay Officials, LDRRMO Staff, the Super Admin and Dispatch Teams', from: filtersAtStart.actFrom, to: filtersAtStart.actTo,
+      period: (filtersAtStart.actFrom || filtersAtStart.actTo) ? X.periodLabel(filtersAtStart.actFrom, filtersAtStart.actTo) : 'All matching entries',
       filters: filters, count: rows.length, countLabel: 'Entries listed', personalData: true });
-    const filename = X.buildFilename({ type: 'Activity Log', from: st.actFrom, to: st.actTo, ext: fmt });
+    const filename = X.buildFilename({ type: 'Activity Log', from: filtersAtStart.actFrom, to: filtersAtStart.actTo, ext: fmt });
     if (fmt === 'csv') return X.saveCsv(filename, columns, rows);
     if (fmt === 'xlsx') return UG_XLSX.report({ meta: meta, filename: filename, sheets: [{ name: 'Entries', title: 'Activity entries', columns: columns, rows: rows }] });
     return UG_PDF.formal({ meta: meta, landscape: true, filename: filename,
@@ -1408,7 +1473,7 @@ const UG_SUPERADMIN = (function () {
     'sa-remove-account': () => removeAccount(),
     'sa-toggle-disabled': () => toggleDisabled(),
     /* nothing in the list: the button keeps its look and says why on tap */
-    'sa-export-none': (d) => toast(d.what === 'accounts' ? 'There are no accounts to export.' : 'There is no activity to export with these filters.', 'warning'),
+    'sa-export-none': (d) => toast('Connect to the server to export ' + (d.what === 'accounts' ? 'the account register.' : 'the activity log.'), 'warning'),
     'sa-export': (d) => {
       st.menu = null; render();
       const accounts = d.what === 'accounts';
@@ -1417,8 +1482,17 @@ const UG_SUPERADMIN = (function () {
       return UG_EXPORT.run('sa-export', () => accounts ? exportAccounts(fmt) : exportActivity(fmt),
         { label: (accounts ? 'account register ' : 'activity log ') + name });
     },
+    'sa-act-older': () => {
+      const history = st.activity;
+      if (history && !history.loading) {
+        const result = loadActivityHistory(history, history.more);
+        render();
+        return result;
+      }
+    },
     'sa-act-refresh': async () => {
       if (st.refreshing) return;
+      st.activity = null;
       set({ refreshing: true });
       const owner = S().session;
       try {

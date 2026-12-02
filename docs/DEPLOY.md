@@ -13,6 +13,34 @@ plain HTML, CSS and classic scripts.
 HTTPS is required, not optional: service workers, geolocation and web push are all
 restricted to secure origins. `localhost` is treated as secure for testing.
 
+## Shared SOS and audit fixes upgrade
+
+Run the [migration checker](CHECK-SUPABASE-MIGRATIONS.sql) in the Supabase SQL
+Editor. For a database current through the team release's
+[096_profile_guard_and_silent_sa_sos.sql](../migrations/096_profile_guard_and_silent_sa_sos.sql),
+apply the following files in order, starting at the first missing feature.
+
+| File | What changes |
+| --- | --- |
+| [098_barangay_responder_assignment.sql](../migrations/098_barangay_responder_assignment.sql) | Barangay officials can register and assign responders scoped to their barangay. |
+| [099_dispatch_coordination.sql](../migrations/099_dispatch_coordination.sql) | Assigned teams and the relevant offices can see team assignments and response status. |
+| [100_shared_sos_progress_and_resolution.sql](../migrations/100_shared_sos_progress_and_resolution.sql) | Acknowledged, en route, and on-scene updates reach incident participants. Finishing an SOS closes its linked response across roles, stops pending alerts, and leaves a resolved record. |
+| [101_sos_history_and_duty_reminders.sql](../migrations/101_sos_history_and_duty_reminders.sql) | Adds the resolved SOS archive and sends unanswered SOS reminders only to the eligible duty staff. |
+
+The earlier feature branches used overlapping 096 and 097 filenames. Compare
+their migration names and the checker's feature results if they were already
+applied. This release retains the team profile guard as 096 and starts the
+combined changes at 098. Verify the checker reports the schema is current
+through 101 before publishing the matching static files. These four migrations
+use the already configured Edge Functions.
+
+On staging, send a test fire SOS with BFP and a barangay assigned. Check that an
+unassigned unit sees no alert, that assigned participants see BFP's progress,
+and that finishing the response stops alarms and leaves a viewable record.
+Open an older resolved SOS from both the archive and a notification. From Super
+Admin, export more than one page of accounts and try a historical activity
+date range.
+
 ## Dispatch staff and response assignments upgrade
 
 For an existing project with migrations through 067, apply

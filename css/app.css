@@ -1247,3 +1247,24 @@ html[data-portal="barangay"] .rf-steps .rf-stepper li.is-on i { background: #052
   html .ug-note2 .n2-go { padding: 0 12px; }
   html .ug-note2 .n2-go--q { grid-column: 3 / -1; min-width: 0; padding: 0 2px; white-space: normal; text-align: left; }
 }
+
+.ug-toast-host .ug-toast--response-team {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  padding: 12px;
+}
+.ug-toast--response-team strong { display: block; font-size: 14px; }
+.ug-toast--response-team p { margin: 3px 0 0; line-height: 1.4; overflow-wrap: anywhere; }
+.ug-toast--response-team button {
+  pointer-events: auto;
+  align-self: center;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

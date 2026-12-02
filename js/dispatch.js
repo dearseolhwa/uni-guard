@@ -31,7 +31,7 @@ const UG_DISPATCH = (function () {
    */
   const emptyData = () => ({
     unit: null, personnel: [], equipment: [], checks: [], dispatches: [], events: [],
-    requests: [], notices: [], capacity: null, notifications: [], helpRequests: [],
+    requests: [], notices: [], capacity: null, notifications: [], helpRequests: [], coordination: null,
     acceptingHospitals: [], directory: { hotlines: [], captains: [], patrolShelters: [], escortList: [] }
   });
   const state = {
@@ -184,7 +184,41 @@ const UG_DISPATCH = (function () {
     target.dispatches = [...rows.values()]
       .sort((a, b) => Date.parse(b.dispatched_at) - Date.parse(a.dispatched_at));
     target.dispatches.forEach((row) => incoming.delete(row.id));
+    if (id) await loadCoordination(rows.get(id)?.report_id);
     return target.dispatches;
+  }
+
+  let coordinationRequest = 0;
+  async function loadCoordination(reportId) {
+    const c = client(), target = state.data;
+    const request = ++coordinationRequest;
+    if (!c || !reportId) return;
+    try {
+      const args = { p_report_id: reportId };
+      const { data, error } = await c.rpc('dispatch_coordination_details', args);
+      const rows = ['PGRST202', '42883'].includes(error?.code)
+        ? await read(c.rpc('dispatch_coordination', args)) : await read({ data, error });
+      if (target === state.data && request === coordinationRequest) target.coordination = { reportId, rows: rows || [] };
+    } catch (e) { /* The existing assignment detail is available during database rollout. */ }
+  }
+
+  function isSosAssignment(reportId) {
+    const coordination = state.data.coordination;
+    return coordination?.reportId === reportId && !!coordination?.rows.some(row => row.is_sos);
+  }
+
+  function coordinationCard(reportId) {
+    const coordination = state.data.coordination;
+    if (!coordination || coordination.reportId !== reportId || !coordination.rows.length) return '';
+    const rows = coordination.rows;
+    const open = rows.filter(row => !['done', 'declined'].includes(row.status)).length;
+    return '<section class="ug-card" aria-label="Response teams"><div class="ug-card-h"><h3>Response teams</h3>' +
+      '<span>' + open + ' still open</span></div><ul class="ug-card-b dp-coordination">' +
+      rows.map(row => '<li><div><b>' + esc(row.unit_name || row.team) + '</b>' +
+        (row.completed_at ? '<small>' + esc(absTime(row.completed_at)) + '</small>' : '') + '</div>' +
+        badge(row.status === 'sent' ? 'warning' : row.status,
+          row.status === 'sent' ? 'Assigned · awaiting acknowledgment' : STEP_WORD[row.status] || row.status) + '</li>').join('') +
+      '</ul></section>';
   }
 
   /* the GPS trail (migration 090) of each open assignment, for the route map */
@@ -272,8 +306,11 @@ const UG_DISPATCH = (function () {
     const c = client();
     if (!c) return [];
     const target = state.data;
-    target.notifications = await read(c.from('notifications').select('*').order('created_at', { ascending: false }).limit(50));
-    return target.notifications;
+    const rows = await read(c.from('notifications').select('*').order('created_at', { ascending: false }).limit(50));
+    if (target !== state.data) return [];
+    target.notifications = rows;
+    app().syncResponseTeamNotices?.(rows);
+    return rows;
   }
 
   async function loadAll(opts) {
@@ -406,6 +443,17 @@ const UG_DISPATCH = (function () {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, scheduleUnitRefresh)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'emergency_hotlines' }, scheduleUnitRefresh)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: 'dispatch_unit_id=eq.' + unit.id }, scheduleUnitRefresh);
+      const owner = app().S?.session;
+      if (owner?.id) channel.on('postgres_changes', {
+        event: 'INSERT', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + owner.id
+      }, ({ new: row }) => {
+        if (app().S?.session?.id !== owner.id || unitChannelFor !== unit.id ||
+            !String(row?.type || '').startsWith('response_team_')) return;
+        document.dispatchEvent(new CustomEvent('ug:realtime', {
+          detail: { table: 'notifications', type: 'INSERT', row }
+        }));
+        scheduleUnitRefresh();
+      });
       if (unit.unit_type === 'PNP') channel.on('postgres_changes', {
         event: '*', schema: 'public', table: 'relief_distributions'
       }, scheduleUnitRefresh);
@@ -812,6 +860,7 @@ const UG_DISPATCH = (function () {
       '<button class="ug-btn ug-btn--ghost" data-act="dispatch-nav" data-route="dispatch">' + esc(T('dispatch.back')) + '</button>') +
       emptyState('truck', 'Dispatch unavailable', 'Return to the list to see the assignments available to your unit.');
     const r = d.report || {};
+    const teams = coordinationCard(d.report_id);
     const events = (state.data.events || []).filter((e) => e.dispatch_id === d.id);
     const team = d.team;
     const status = d.dispatch_status;
@@ -956,7 +1005,7 @@ const UG_DISPATCH = (function () {
       ((next || canFinish) ? '<div class="ug-rowf ug-gap8" style="gap:8px">' +
         '<input class="ug-in" type="text" data-act="dispatch-note" data-id="' + esc(d.id) + '" placeholder="' + (next === 'on_hold' ? 'Reason (required for On hold)' : 'Note (optional)') + '" style="flex:1;max-width:none">' +
         (next ? '<button class="ug-btn ug-btn--sm" data-act="dispatch-respond" data-id="' + esc(d.id) + '" data-next="' + next + '">' + esc(nextLabel) + '</button>' : '') +
-        (canFinish ? '<button class="ug-btn ug-btn--signal ug-btn--sm" data-act="dispatch-respond" data-id="' + esc(d.id) + '" data-next="done">' + I('check', 14) + esc(T('dispatch.done')) + '</button>' : '') +
+        (canFinish ? '<button class="ug-btn ug-btn--signal ug-btn--sm" data-act="dispatch-respond" data-id="' + esc(d.id) + '" data-next="done">' + I('check', 14) + (isSosAssignment(d.report_id) ? 'Resolve SOS' : esc(T('dispatch.done'))) + '</button>' : '') +
       '</div>' : '') +
       (isOpen ? '<div class="ug-dim" style="font-size:11px">Acknowledge the assignment before sharing location. When GPS is unavailable, use the status buttons to keep the resident updated.</div>' : '') +
       declineHelp + '</div>');
@@ -989,7 +1038,7 @@ const UG_DISPATCH = (function () {
           '<li class="' + (k === 0 ? 'is-last' : '') + '"><i></i><div><b>' + esc((e.action === 'sent' || e.action === 'dispatched' ? 'Dispatched' : STEP_WORD[e.action]) || stepLabel(e.action) || e.action) + '</b>' +
             '<small>' + esc([e.actor_name, absTime(e.created_at)].filter(Boolean).join(' · ')) + '</small>' +
             (e.note ? '<p>' + esc(e.note) + '</p>' : '') + '</div></li>').join('') + '</ol></section>' : '';
-      return '<div class="ug-col dpm-detail" data-dispatch-detail style="gap:14px">' + hero + (isOpenNow ? statusCard : '') + trackMap + fieldPanel + hospitalBlock + roadBlock + tl + afterAction +
+      return '<div class="ug-col dpm-detail" data-dispatch-detail style="gap:14px">' + hero + (isOpenNow ? statusCard : '') + teams + trackMap + fieldPanel + hospitalBlock + roadBlock + tl + afterAction +
         (d.dispatch_status === 'done' && !d.after_action ? card('<div class="ug-col" style="gap:8px"><div style="font-size:14px;font-weight:700">File an after-action report</div>' + afterActionForm(d) + '</div>') : '') +
       '</div>';
     }
@@ -1006,6 +1055,7 @@ const UG_DISPATCH = (function () {
           '<div class="ug-note" style="font-size:12px;white-space:pre-wrap;margin-top:6px">' + esc(d.instructions || '') + '</div></div>') +
         statusCard +
       '</div>' +
+      teams +
       trackMap +
       fieldPanel +
       hospitalBlock +
@@ -1854,9 +1904,11 @@ const UG_DISPATCH = (function () {
                 '<small>' + esc((session.name || '') + (unit ? ' · ' + unitTypeLabel(unit.unit_type) : '')) + '</small></div></div>' +
               '<div class="dp-clock"><span>' + esc(clock) + '</span><b>' + esc(date) + '</b></div>' +
             '</div>' +
-            (newest ? '<div class="ug-note" role="alert"><b>Dispatch waiting for acknowledgment</b> ' +
-              '<button class="ug-btn ug-btn--sm ug-btn--signal" data-act="dispatch-open" data-id="' + esc(newest.id) + '">Open dispatch</button>' +
-              (UG_ALARM.needsUnlock() ? ' <button class="ug-btn ug-btn--sm" data-act="dispatch-enable-alarm">Enable alarm sound</button>' : '') + '</div>' : '') +
+            (open.length ? '<div class="ug-note dp-open-reminder" aria-label="Open dispatch assignments"><b>' +
+              (newest ? 'Dispatch waiting for acknowledgment' : open.length === 1 ? '1 dispatch still open' : open.length + ' dispatches still open') + '</b> ' +
+              (newest ? '<button class="ug-btn ug-btn--sm ug-btn--signal" data-act="dispatch-open" data-id="' + esc(newest.id) + '">Open dispatch</button>' +
+                (UG_ALARM.needsUnlock() ? ' <button class="ug-btn ug-btn--sm" data-act="dispatch-enable-alarm">Enable alarm sound</button>' : '')
+                : '<button class="ug-btn ug-btn--sm" data-act="dispatch-active">View active assignments</button>') + '</div>' : '') +
             (state.error ? '<p class="dp-err">' + esc(state.error) + '</p>' : '') +
             summary +
             '<div class="dp-tabs">' + visible.map((n) =>
@@ -1873,7 +1925,8 @@ const UG_DISPATCH = (function () {
   /* ----------------------------------------------------------------- actions */
   function openDispatch(id) {
     const ui = app();
-    if (!state.data.dispatches.some((row) => row.id === id)) {
+    const assignment = state.data.dispatches.find((row) => row.id === id);
+    if (!assignment) {
       ui.toast('This assignment is unavailable to your unit.', 'warning');
       return;
     }
@@ -1882,6 +1935,9 @@ const UG_DISPATCH = (function () {
     state.openDispatchId = id;
     state.route = 'dispatch-detail';
     ui.render();
+    loadCoordination(assignment.report_id).then(() => {
+      if (app().S?.route === 'dispatch-detail' && state.openDispatchId === id) app().render();
+    });
     const heading = document.querySelector('[data-dispatch-detail] h2');
     if (heading) {
       heading.tabIndex = -1;
@@ -1956,12 +2012,23 @@ const UG_DISPATCH = (function () {
       try {
         const note = (document.querySelector('[data-act="dispatch-note"][data-id="' + d.id + '"]') || {}).value || '';
         const cur = (state.data.dispatches || []).find((x) => x.id === d.id);
-        await rpc('dispatch_respond', { p_dispatch_id: d.id, p_action: d.next, p_note: note });
-        if (cur) cur.dispatch_status = d.next;
+        const owner = app().S?.session;
+        if (d.next === 'done' && cur && isSosAssignment(cur.report_id)) {
+          const confirmed = await UG_FEATURES.confirm({
+            title: 'Resolve this SOS?',
+            message: 'This closes the SOS and all open assignments for everyone involved.',
+            confirmLabel: 'Resolve SOS'
+          });
+          if (!confirmed || app().S?.session !== owner) return;
+        }
+        const result = await rpc('dispatch_respond', { p_dispatch_id: d.id, p_action: d.next, p_note: note });
+        if (app().S?.session !== owner) return;
+        if (cur) cur.dispatch_status = result?.status || d.next;
         incoming.delete(d.id);
         syncDispatchAlarm();
         /* resume is an event: the dispatch goes back to on_scene (migration 051) */
-        app().toast(d.next === 'resume' ? 'Rescue resumed · back on scene' : 'Status updated to ' + d.next, 'prepared');
+        app().toast(result?.sos_resolved ? 'SOS resolved for everyone involved' :
+          d.next === 'resume' ? 'Rescue resumed · back on scene' : 'Status updated to ' + d.next, 'prepared');
         await loadDispatches(); await loadEvents();
         syncTracking();
         app().render();
@@ -2319,11 +2386,23 @@ const UG_DISPATCH = (function () {
     'dispatch-notif-open': async (d) => {
       const c = client();
       const n = (state.data.notifications || []).find((x) => x.id === d.id);
-      if (c && n && !n.read_at) {
-        n.read_at = new Date().toISOString();
-        c.from('notifications').update({ read_at: n.read_at }).eq('id', d.id).then(() => { }, () => { });
+      if (c && d.id && !n?.read_at) {
+        const time = new Date().toISOString();
+        if (n) n.read_at = time;
+        c.from('notifications').update({ read_at: time }).eq('id', d.id).then(() => { }, () => { });
       }
-      const disp = d.report ? (state.data.dispatches || []).find((x) => x.report_id === d.report) : null;
+      const target = state.data, from = app().S?.route;
+      const matches = d.report ? target.dispatches.filter(x => x.report_id === d.report) : [];
+      let disp = matches.find(OPEN_ST) || matches[0];
+      if (!disp && c && d.report && target.unit) {
+        try {
+          const rows = await read(c.from('report_dispatches').select('*, report:reports(*)').eq('unit_id', target.unit.id)
+            .eq('report_id', d.report).order('dispatched_at', { ascending: false }).limit(1));
+          if (target !== state.data || app().S?.route !== from) return;
+          disp = rows?.[0];
+          if (disp && !target.dispatches.some(row => row.id === disp.id)) target.dispatches.push(disp);
+        } catch (e) { app().toast(e.message, 'warning'); return; }
+      }
       if (disp) { openDispatch(disp.id); return; }
       if (n?.type === 'hazard_confirmed') app().toast(n.body, 'warning');
       else if (d.report) app().toast('That dispatch is no longer assigned to your unit', 'info');

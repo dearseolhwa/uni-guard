@@ -934,8 +934,9 @@ const UG_SCREENS = (() => {
     const clock = (v) => v ? new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
     const mins = (a, b) => (a && b) ? Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 60000)) : null;
     const minsText = (n) => n == null ? '' : n < 60 ? n + ' min' : Math.floor(n / 60) + ' h ' + (n % 60) + ' min';
+    const stillOpen = list.filter(row => !['done', 'declined'].includes(row.dispatch_status)).length;
     return '<div class="ug-card"><div class="ug-card-h"><h3>Response Dispatch</h3>' +
-      '<span class="ug-dimmer ug-mono" style="font-size:11px">' + list.length + (list.length === 1 ? ' TEAM' : ' TEAMS') + '</span></div>' +
+      '<span class="ug-dim" style="font-size:12px">' + stillOpen + ' still open</span></div>' +
       '<div class="ug-card-b ug-col" style="gap:12px">' + list.map((r) => {
         const unit = units[r.unit_id];
         const who = unit ? unit.name : (r.team === 'Barangay Response Team' ? 'Barangay ' + (i.brgy || '') + ' Response Team' : '');

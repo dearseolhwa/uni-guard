@@ -314,18 +314,24 @@ const UG_ADMIN = (function () {
   }
 
   /* ------------------------------------------------- responder assignment */
+  const responderAvailable = (r) => r.active !== false && (r.status || 'available') === 'available';
   function assignmentPanel(st, incident) {
-    const responders = UG.DATA.responders || [];
+    const me = st.session || {};
+    const barangayId = incident.brgy_id || (me.role === 'barangay_official' ? me.barangay_id : null);
+    const responders = (UG.DATA.responders || []).filter((r) => responderAvailable(r) &&
+      ((barangayId && r.barangay_id === barangayId) || (me.role === 'lgu_ldrrmc' && !r.barangay_id)));
     if (!responders.length) {
       return '<div class="ug-rowf ug-between" style="gap:10px;font-size:12px">' +
         '<span class="ug-dim">Responder roster</span>' +
         '<button class="ug-btn ug-btn--sm" data-act="load-responders">' + I('users', 14) + 'Load roster</button></div>';
     }
-    const opts = responders.map((r) =>
-      '<option value="' + esc(r.id) + '">' + esc(r.name + (r.unit ? ' · ' + r.unit : '')) + '</option>').join('');
+    const key = 'incident-' + (incident.uuid || incident.id);
+    const current = st.responderPicks?.get(key);
+    const opts = responders.map((r) => '<option value="' + esc(r.id) + '"' + (r.id === current ? ' selected' : '') +
+      '>' + esc(r.name + (r.unit ? ' · ' + r.unit : '')) + '</option>').join('');
     return '<div class="ug-field" style="margin-bottom:10px"><label class="ug-lab">Assign a responder unit</label>' +
-      '<div class="ug-rowf" style="gap:8px">' +
-        '<select class="ug-sel-inline" style="flex:1;max-width:none" data-field="assignResponder">' +
+      '<div class="ug-rowf" style="gap:8px" data-responder-picker="' + esc(key) + '">' +
+        '<select class="ug-sel-inline" style="flex:1;max-width:none" data-field="assignResponder" aria-label="Responder">' +
           '<option value="">Select a unit</option>' + opts + '</select>' +
         '<button class="ug-btn ug-btn--sm ug-btn--signal" data-act="assign-responder" data-id="' + esc(incident.uuid || incident.id) + '">Assign</button>' +
       '</div></div>';
@@ -358,16 +364,15 @@ const UG_ADMIN = (function () {
     /* dispatches — Barangay Response Team rows for the caller's barangay
        (LGU sees every barangay) */
     const disp = (UG.DATA.dispatches ? Object.values(UG.DATA.dispatches).flat() : [])
-      .filter((d) => d.team === 'Barangay Response Team')
-      .filter((d) => !isLgu || true);  /* LGU sees all; the server enforces the rest */
+      .filter((d) => d.team === 'Barangay Response Team');
 
     const responders = (UG.DATA.responders || [])
-      .filter((r) => isLgu || r.barangay_id === myBrgyId || r.barangay_id == null);
+      .filter((r) => r.active !== false && (isLgu || (myBrgyId && r.barangay_id === myBrgyId)));
 
     /* B1: available responders for this barangay, for the inline picker.
        Only 'available' responders can be assigned; the sync_responder_duty
        trigger sets them On duty on assignment. */
-    const availResponders = responders.filter((r) => (r.status || 'available') === 'available');
+    const availResponders = responders.filter(responderAvailable);
 
     const dispatchRow = (d) => {
       const open = d.dispatch_status && !['done','declined'].includes(d.dispatch_status);
@@ -379,15 +384,18 @@ const UG_ADMIN = (function () {
         d.dispatch_status || (d.done_at ? 'done' : 'sent')
       );
       /* B1: the inline assign-responder picker */
+      const key = 'dispatch-' + d.id;
+      const current = st.responderPicks?.get(key);
       const opts = ['<option value="">Assign a responder…</option>']
-        .concat(availResponders.map((r) => '<option value="' + esc(r.id) + '">' + esc(r.name || '') + '</option>'))
+        .concat(availResponders.map((r) => '<option value="' + esc(r.id) + '"' + (r.id === current ? ' selected' : '') + '>' + esc(r.name || '') + '</option>'))
         .join('');
-      const roster = open
-        ? '<div class="ug-rowf" style="gap:6px;margin-top:6px">' +
-            '<select class="ug-sel-inline" style="flex:1;max-width:none" data-field="assignResponder" data-dispatch="' + esc(d.id) + '">' + opts + '</select>' +
+      const roster = open && d.report_id && !st.responderRosterError && availResponders.length
+        ? '<div class="ug-rowf" style="gap:6px;margin-top:6px" data-responder-picker="' + esc(key) + '">' +
+            '<select class="ug-sel-inline" style="flex:1;max-width:none" data-field="assignResponder" aria-label="Assign a responder">' + opts + '</select>' +
             '<button class="ug-btn ug-btn--sm ug-btn--signal" data-act="assign-responder" data-id="' + esc(d.report_id || '') + '">Assign</button>' +
           '</div>'
-        : '';
+        : open ? '<p class="ug-help">' + (st.responderRosterError ? 'Responder roster unavailable.' : !d.report_id
+          ? 'This dispatch has no linked incident.' : responders.length ? 'No responders available.' : 'Add a responder to the roster to assign this dispatch.') + '</p>' : '';
       /* A1 / A2 / B4 actions */
       const canAct = open && (me.role === 'barangay_official' || isLgu);
       const actions = canAct
@@ -412,7 +420,7 @@ const UG_ADMIN = (function () {
         '<div class="ug-dimmer" style="font-size:11px">' + esc(r.unit || '') + '</div></td>' +
       '<td>' + esc(r.contact || '') + '</td>' +
       '<td>' + esc(r.status || 'available') + '</td>' +
-      '<td class="t-right"><button class="ug-btn ug-btn--sm ug-btn--ghost" data-act="admin-responders-toggle" data-id="' + esc(r.id) + '" data-next="' + (r.status === 'off_duty' ? 'available' : 'off_duty') + '">' + (r.status === 'off_duty' ? 'Set available' : 'Set off duty') + '</button></td>' +
+      '<td class="t-right">' + (r.status === 'on_duty' ? '' : '<button class="ug-btn ug-btn--sm ug-btn--ghost" data-act="admin-responders-toggle" data-id="' + esc(r.id) + '" data-next="' + (r.status === 'off_duty' ? 'available' : 'off_duty') + '">' + (r.status === 'off_duty' ? 'Set available' : 'Set off duty') + '</button>') + '</td>' +
     '</tr>';
 
     const units = (UG.DATA.dispatchUnits || []).map((u) => '<tr><td><div style="font-weight:600">' + esc(u.name) + '</div></td>' +
@@ -469,11 +477,14 @@ const UG_ADMIN = (function () {
     };
 
     return '<div class="ug-col rt-page" style="gap:18px">' +
-      head(T('admin.responseTeamTitle'), 'Incoming dispatches, roster and equipment for ' + (isLgu ? 'every barangay' : 'Barangay ' + brgyName) + '.') +
+      head(T('admin.responseTeamTitle'), 'Incoming dispatches, roster and equipment for ' + (isLgu ? 'every barangay' : 'Barangay ' + brgyName) + '.',
+        me.role === 'barangay_official' && myBrgyId ? '<button class="hl-ghost hl-primary" data-act="responder-add">' + I('plus', 14) + 'Add responder</button>' : '') +
       '<p class="rt-sec">Dispatches</p>' +
       (disp.length ? '<div class="ug-card" style="overflow:hidden"><table class="ug-table"><thead><tr><th>When</th><th>Team</th><th>Instructions</th><th>By</th><th>Status</th><th>Action</th></tr></thead><tbody>' + disp.map(dispatchRow).join('') + '</tbody></table></div>'
         : statePanel('empty', 'No Response Team dispatches yet', 'When your barangay\'s Response Team is dispatched, the alert lands here.')) +
       '<p class="rt-sec">Roster' + (responders.length ? '<span>' + responders.length + '</span>' : '') + '</p>' +
+      (st.responderRosterError ? '<div class="ug-rowf" style="gap:8px"><span role="status">' + esc(st.responderRosterError) +
+        '</span><button class="ug-btn ug-btn--sm" data-act="load-responders">Retry roster</button></div>' : '') +
       '<div class="ug-card" style="overflow:hidden"><table class="ug-table"><thead><tr><th>Name / unit</th><th>Contact</th><th>Status</th><th class="t-right">Action</th></tr></thead><tbody>' +
         (responders.length ? responders.map(responderRow).join('') : '<tr><td colspan="4" style="text-align:center;padding:20px">No responders yet</td></tr>') + '</tbody></table></div>' +
       /* 050: barangay equipment table (with Add for the official / LGU) */
