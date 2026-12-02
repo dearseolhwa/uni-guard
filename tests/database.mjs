@@ -47,25 +47,25 @@ try {
     if (version === '031') {
       await db.exec("insert into public.road_status(road_name,status) values ('Fixture Road','caution')");
     }
-    if (version === '081') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 081 through 102.');
-    if (version === '082') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 082 through 102.');
-    if (version === '083') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 083 through 102.');
-    if (version === '084') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 084 through 102.');
-    if (version === '085') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 085 through 102.');
-    if (version === '086') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 086 through 102.');
-    if (version === '087') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 087 through 102.');
-    if (version === '088') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 088 through 102.');
-    if (version === '089') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 089 through 102.');
-    if (version === '090') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 090 through 102.');
-    if (version === '091') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 091 through 102.');
-    if (version === '092') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 092 through 102.');
-    if (version === '093') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 093 through 102.');
-    if (version === '094') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 094 through 102.');
-    if (version === '095') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 095 through 102.');
-    if (version === '096') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 096, then continue with 098 through 102.');
-    for (const n of ['098', '099', '100', '101', '102']) {
+    if (version === '081') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 081 through 103.');
+    if (version === '082') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 082 through 103.');
+    if (version === '083') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 083 through 103.');
+    if (version === '084') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 084 through 103.');
+    if (version === '085') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 085 through 103.');
+    if (version === '086') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 086 through 103.');
+    if (version === '087') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 087 through 103.');
+    if (version === '088') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 088 through 103.');
+    if (version === '089') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 089 through 103.');
+    if (version === '090') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 090 through 103.');
+    if (version === '091') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 091 through 103.');
+    if (version === '092') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 092 through 103.');
+    if (version === '093') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 093 through 103.');
+    if (version === '094') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 094 through 103.');
+    if (version === '095') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 095 through 103.');
+    if (version === '096') assert.equal(recommendation(await db.exec(checkerSql)), 'READY: apply 096, then continue with 098 through 103.');
+    for (const n of ['098', '099', '100', '101', '102', '103']) {
       if (version === n) assert.equal(recommendation(await db.exec(checkerSql)),
-        'READY: apply ' + (n === '102' ? '102.' : n + ' through 102.'));
+        'READY: apply ' + (n === '103' ? '103.' : n + ' through 103.'));
     }
     try { await db.exec(await readMigration(file)); }
     catch (error) { throw Error(file + ': ' + error.message, { cause: error }); }
@@ -123,7 +123,7 @@ try {
   assert.ok(milestones.length > 0);
   assert.deepEqual(milestones.filter((row) => row.status !== 'INSTALLED'), []);
   assert.equal(recommendation(checkerResults),
-    'CURRENT: schema features through 102 are installed.');
+    'CURRENT: schema features through 103 are installed.');
   await db.transaction(async tx => {
     await tx.exec('grant update on public.relief_inventory to authenticated');
     assert.equal(recommendation(await tx.exec(checkerSql)),
