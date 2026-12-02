@@ -527,6 +527,20 @@ const Repo = (function () {
   /* opts.silent: a background refresh (realtime event, poll). It skips the
      "loading" repaint and only repaints when the rows actually changed, so the
      open screen is not rebuilt every few seconds for nothing. */
+  function dispatchRows(c) {
+    return c.from('report_dispatches').select('*').order('dispatched_at', { ascending: false });
+  }
+
+  async function fetchDispatchFeed(c) {
+    const recent = dispatchRows(c).limit(400);
+    const screen = window.UG_APP?.S;
+    const selected = screen && ['incident', 'report-detail'].includes(screen.route) && findReport(screen.openId)?.uuid;
+    if (!selected) return recent;
+    const [feed, detail] = await Promise.all([recent, dispatchRows(c).eq('report_id', selected)]);
+    if (feed.error || detail.error) return feed;
+    return { ...feed, data: (feed.data || []).filter(row => row.report_id !== selected).concat(detail.data || []) };
+  }
+
   let loadRevision = 0;
   async function loadAll(opts) {
     opts = opts || {};
@@ -580,7 +594,7 @@ const Repo = (function () {
         /* every team on the reports this account can see (RLS scopes it), so
            the team list, its live position and the response times stay live
            without opening each report (migration 057) */
-        c.from('report_dispatches').select('*').order('dispatched_at', { ascending: false }).limit(400),
+        fetchDispatchFeed(c),
         c.from('dispatch_units').select('id, name, unit_type, contact_number'),
         c.from('report_ratings').select('*').order('created_at', { ascending: false }).limit(500),
         /* the SOS log rides the same refresh, so a new SOS shows on the LGU and
@@ -1544,6 +1558,30 @@ const Repo = (function () {
     return (r.data || []).map((a) => shape(a, null));
   }
 
+  async function listAuditPage({ from, to, role, before }) {
+    const c = client();
+    if (!c) throw new Error('Connect to the server to load the activity log.');
+    const scope = profileScope();
+    const midnight = (day, addDays = 0) => {
+      const [year, month, date] = day.split('-').map(Number);
+      return new Date(year, month - 1, date + addDays).toISOString();
+    };
+    let q = c.from('audit_log_with_actor').select('*')
+      .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(101);
+    if (role === 'system') q = q.is('actor_id', null);
+    else if (role && role !== 'all') q = q.eq('actor_role', role);
+    if (from) q = q.gte('created_at', midnight(from));
+    if (to) q = q.lt('created_at', midnight(to, 1));
+    if (before) {
+      const at = before.created_at;
+      q = q.or('created_at.lt.' + at + ',and(created_at.eq.' + at + ',id.lt.' + before.id + ')');
+    }
+    const { data, error } = await q;
+    if (profileScope() !== scope) throw new Error('The signed-in account changed.');
+    if (error) fail(error);
+    return { rows: (data || []).slice(0, 100), more: data?.length > 100 };
+  }
+
   /* the newest entries made by Super Admins. listAudit's newest entries are
      everyone's, so on a busy day it can hold none of theirs. */
   async function listSuperAudit(limit) {
@@ -1557,15 +1595,15 @@ const Repo = (function () {
 
   async function listResponders() {
     const c = client();
-    if (!c) return [];
+    if (!c) throw new Error('Connect to UniGuard to load the responder roster.');
     const { data, error } = await c.from('responders').select('*').order('name');
-    if (error) return [];
+    if (error) fail(error);
     return data || [];
   }
 
   async function assignResponder(reportUuid, responderId) {
     const c = client();
-    if (!c) return null;
+    if (!c) throw new Error('Connect to UniGuard to assign a responder.');
     const { data, error } = await c.rpc('assign_responder', { p_report_id: reportUuid, p_responder_id: responderId });
     if (error) fail(error);
     await loadAll();
@@ -1594,8 +1632,7 @@ const Repo = (function () {
     const c = client();
     if (!c || !reportUuid) return UG.DATA.dispatches[reportUuid] || [];
     const scope = profileScope();
-    const { data, error } = await c.from('report_dispatches')
-      .select('*').eq('report_id', reportUuid).order('dispatched_at', { ascending: false });
+    const { data, error } = await dispatchRows(c).eq('report_id', reportUuid);
     if (scope !== profileScope()) return [];
     if (!error) UG.DATA.dispatches[reportUuid] = data || [];
     /* recompute the Units Deployed KPI so the dashboard reflects the new
@@ -2001,6 +2038,28 @@ const Repo = (function () {
     return fresh.concat((UG.DATA.sosLog || []).filter((row) => !refreshedIds.has(row.id)));
   }
 
+  async function loadSosRecord(id) {
+    const c = client();
+    if (!c) return null;
+    const scope = profileScope();
+    const { data, error } = await c.from('sos_log').select('*').eq('id', id).maybeSingle();
+    if (profileScope() !== scope) return null;
+    if (error) fail(error);
+    return data ? toSos(data) : null;
+  }
+
+  async function listResolvedSosPage(query, before) {
+    const c = client();
+    if (!c) throw new Error('Connect to the server to load resolved SOS records.');
+    const scope = profileScope();
+    const { data, error } = await c.rpc('list_resolved_sos', {
+      p_search: query, p_before_at: before?.created_at || null, p_before_id: before?.id || null
+    });
+    if (profileScope() !== scope) throw new Error('The signed-in account changed.');
+    if (error) fail(error);
+    return { rows: (data || []).slice(0, 25).map(toSos), more: data?.length > 25 };
+  }
+
   /* SOS status changes go through the update_sos_status RPC (migration 029):
      scoped per barangay for officials, LGU sees all, every change is audited. */
   async function updateSosStatus(sosId, status) {
@@ -2147,7 +2206,7 @@ const Repo = (function () {
     createAdvisory, updateCenter, setShelterOccupancy, createCenter, createHotline, updateHotline, deleteHotline,
     markRead, markAllRead, listBarangays,
     declareEmergency, subscribedDeviceCount,
-    analytics, analyticsFromViews, writeReliefStock, listUsers, adminUsers, adminAccountDirectory, adminEditStaffAccount, listAudit, listSuperAudit, listResponders, assignResponder,
+    analytics, analyticsFromViews, writeReliefStock, listUsers, adminUsers, adminAccountDirectory, adminEditStaffAccount, listAudit, listAuditPage, listSuperAudit, listResponders, assignResponder,
     dispatchReportV2, loadDispatches, loadDispatchDirectory,
     /* change request workflow (master prompt · Emergency Hotlines approval) */
     loadChangeRequests, submitChangeRequest, approveChangeRequest, rejectChangeRequest,
@@ -2156,7 +2215,7 @@ const Repo = (function () {
     createGuide, updateGuide,
     createFaq, updateFaq, deleteFaq,
     createRoadWork, createRoadStatus, updateRoadStatus, deleteRoadStatus,
-    submitSos, listSos, updateSosStatus, listOthersReview,
+    submitSos, listSos, loadSosRecord, listResolvedSosPage, updateSosStatus, listOthersReview,
     listLguEscalationQueue, lguVerifyOverdueReport,
     logClientError,
     toIncident, toAdvisory, toCenter, toHotline, toNotification, toSos, posFrom,

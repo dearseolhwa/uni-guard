@@ -57,3 +57,21 @@
 /* Mobile: the dispatch sidebar collapses to a top rail just like the
    barangay/LGU console. Inherited from .ug-nav-open rules in
    css/screens.css; no overrides needed here. */
+
+.dp-open-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.dp-coordination { display: grid; gap: 0; margin: 0; list-style: none; }
+.dp-coordination li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 8px 0;
+}
+.dp-coordination li + li { border-top: 1px solid var(--ug-line); }
+.dp-coordination small { display: block; color: var(--ug-ink-3); }

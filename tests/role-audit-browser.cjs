@@ -224,6 +224,94 @@ async function dispatchActiveControls(browser, app) {
   console.log('PASS Active dispatch counts and cards open the assigned incident on desktop and mobile, and multiple assignments can be selected individually.');
 }
 
+async function dispatchCoordination(browser, app, mobile = true) {
+  const {page, context} = await fixture(browser, app, {mobile});
+  try {
+    await enter(page, app, 'dispatch_team', 'dispatch');
+    await page.addStyleTag({content: '#ug-demo { display: none !important; }'});
+    await page.evaluate(() => {
+      UG_APP.S.session.id = 'fixture-responder';
+      const data = UG_DISPATCH.state.data;
+      data.unit = {id:'rescue-unit', name:'Rescue Lingayen', unit_type:'Rescue'};
+      data.dispatches = [{id:'own-assignment', report_id:'fixture-report', team:'Rescue Unit', unit_id:data.unit.id,
+        dispatch_status:'acknowledged', dispatched_at:'2026-12-02T05:00:00Z',
+        report:{code:'FIXTURE-FIRE', hazard_type:'Fire', barangay:'Poblacion'}}];
+      data.coordination = {reportId:'fixture-report', rows:[
+        {team:'BFP', unit_name:'BFP Lingayen', status:'done'},
+        {team:'Rescue Unit', unit_name:'Rescue Lingayen', status:'acknowledged'}
+      ]};
+      UG_APP.render();
+      document.dispatchEvent(new CustomEvent('ug:realtime', {detail:{table:'notifications', type:'INSERT', row:{
+        id:'bfp-done', type:'response_team_completed', user_id:'fixture-responder', report_id:'fixture-report',
+        title:'BFP Lingayen marked Done', body:'Still open: Rescue Lingayen.', tone:'prepared'
+      }}}));
+    });
+
+    await page.locator('.dp-open-reminder').getByText('1 dispatch still open').waitFor();
+    const alert = page.locator('.ug-toast--response-team');
+    await alert.getByText('BFP Lingayen marked Done').waitFor();
+    await alert.getByRole('button', {name:'View response'}).click();
+    const teams = page.getByRole('region', {name:'Response teams'});
+    await teams.getByText('BFP Lingayen', {exact:true}).waitFor();
+    assert.match(await teams.innerText(), /BFP Lingayen\s+Done/i);
+    assert.match(await teams.innerText(), /Rescue Lingayen\s+Acknowledged/i);
+    await page.locator('.dp-open-reminder').getByText('1 dispatch still open').waitFor();
+
+    await page.evaluate(() => {
+      UG_DISPATCH.state.data.dispatches[0].dispatch_status = 'done';
+      UG_APP.render();
+    });
+    await page.locator('.dp-open-reminder').waitFor({state:'detached'});
+  } finally { await context.close(); }
+  console.log('PASS A live BFP completion opens the team roster and the unfinished assignment stays visible on ' + (mobile ? 'mobile.' : 'desktop.'));
+}
+
+async function sharedSosResolution(browser, app) {
+  const {page, context} = await fixture(browser, app);
+  try {
+    await enter(page, app, 'barangay_official', 'sos');
+    await page.evaluate(() => {
+      const session = UG_APP.S.session;
+      session.id = 'fixture-duty';
+      const sos = {
+        id:'shared-sos', user_id:'resident', kind:'fire', barangay:'Poblacion', profile_name:'Fixture resident',
+        status:'acknowledged', requires_staff_receipt:true, needs_receipt:true,
+        created_at:'2026-12-02T05:00:00Z', lat:null, lng:null
+      };
+      UG.DATA.sosLog = [Repo.toSos(sos)];
+      Repo.listSos = async () => UG.DATA.sosLog;
+      UG_APP.render();
+      UG_SOS.sosDetailModal(UG_APP.S, sos.id);
+      window.notifyFixtureSos = (id, type, title, tone) => {
+        document.dispatchEvent(new CustomEvent('ug:realtime', {detail:{table:'notifications', type:'INSERT', row:{
+          id, type, title, tone, user_id:session.id, sos_id:sos.id, body:'Fixture response'
+        }}}));
+      };
+      window.resolveFixtureSos = () => {
+        document.dispatchEvent(new CustomEvent('ug:realtime', {detail:{table:'sos_log', type:'UPDATE', row:{
+          ...sos, status:'resolved', requires_staff_receipt:false, resolved_by_name:'Fixture BFP'
+        }}}));
+        window.notifyFixtureSos('resolved-notice','response_team_sos_resolved','SOS resolved','prepared');
+      };
+      window.notifyFixtureSos('en-route-notice','response_team_sos_progress','Fixture BFP is en route','advisory');
+    });
+    const dialog = page.getByRole('dialog', {name:/SOS.*Fire/});
+    await dialog.locator('.sd-state').getByText('Acknowledged', {exact:true}).waitFor();
+    await page.locator('.ug-toast--response-team').getByText('Fixture BFP is en route').waitFor();
+    await page.evaluate(() => window.resolveFixtureSos());
+    await dialog.locator('.sd-state').getByText('Resolved', {exact:true}).waitFor();
+    await dialog.getByText('Closed by Fixture BFP.', {exact:true}).waitFor();
+    assert.equal(await dialog.locator('[data-act="sos-ack"], [data-act="sos-resolve"]').count(), 0);
+    await page.locator('.ug-toast--response-team').getByText('Fixture BFP is en route').waitFor({state:'detached'});
+    const notice = page.locator('.ug-toast--response-team').filter({hasText:'SOS resolved'});
+    await notice.getByRole('button', {name:'View response'}).waitFor();
+    await dialog.getByRole('button', {name:'Close',exact:true}).last().click();
+    await notice.getByRole('button', {name:'View response'}).click();
+    await dialog.locator('.sd-state').getByText('Resolved', {exact:true}).waitFor();
+  } finally { await context.close(); }
+  console.log('PASS Live SOS progress identifies BFP, then the open duty detail switches to Resolved and the final notice links to the record.');
+}
+
 async function advisoryDelivery(browser, app) {
   const id = '8c3c1de0-8cd9-4170-af6c-49af240c7e15';
   const record = {id, title: 'Fixture targeted advisory', body: 'Keep away from the river.', severity: 'warning',
@@ -691,9 +779,136 @@ async function reliefDocumentPreviews(browser, app) {
   console.log('PASS Relief document buttons open sample images on desktop and small phones, restore focus, and preserve the parent schedule.');
 }
 
+async function historicalSos(browser, app) {
+  const {page, context} = await fixture(browser, app);
+  try {
+    await enter(page, app, 'lgu_ldrrmc', 'sos');
+    await page.evaluate(() => {
+      UG.DATA.sosLog = [];
+      const record = (id, name) => ({id, status:'resolved', kind:'fire', barangay:'Poblacion',
+        profile_name:name, note:'Archived fixture details', created_at:'2025-01-01T12:00:00Z'});
+      Repo.markRead = async () => {};
+      Repo.client = () => ({});
+      Repo.loadSosRecord = async (id) => id === 'archived' ? record(id, 'Archived resident') : null;
+      Repo.listResolvedSosPage = async (query, before) => {
+        if (query) return {rows:[record('archived','Archived resident')], more:false};
+        if (before) return {rows:[record('archived','Archived resident')], more:false};
+        return {rows:[record('first','First resident')], more:true};
+      };
+      UG_APP.render();
+    });
+    await page.getByRole('tab', {name:/Resolved/}).click();
+    const older = page.getByRole('button', {name:'Load older resolved SOS'});
+    await older.click();
+    await page.locator('[data-act="open-sos-detail"][data-id="archived"]:visible').click();
+    await page.getByRole('dialog').getByText('Archived fixture details').waitFor();
+    await page.keyboard.press('Escape');
+    await page.evaluate(async () => {
+      UG_APP.S.sosArchive = null;
+      await UG_APP.actions['open-notification']({sos:'archived'});
+    });
+    await page.getByRole('dialog').getByText('Archived fixture details').waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByRole('textbox', {name:'Search SOS by name, number or barangay'}).fill('Archived resident');
+    await page.locator('[data-act="open-sos-detail"][data-id="archived"]:visible').waitFor();
+  } finally { await context.close(); }
+  console.log('PASS Older SOS records open from the archive, search, and notifications.');
+}
+
+async function fullAdminExports(browser, app) {
+  const {page, context} = await fixture(browser, app);
+  try {
+    await enter(page, app, 'lgu_ldrrmc', 'admin-home', 'super_admin');
+    await page.evaluate(() => {
+      Repo.client = () => ({});
+      window.exportCalls = [];
+      UG_EXPORT.saveCsv = (_name, _columns, rows) => window.exportCalls.push(rows);
+      Repo.adminAccountDirectory = async ({page}) => {
+        const rows = Array.from({length:page === 1 ? 25 : 1}, (_, i) => ({
+          id:'fixture-' + page + '-' + i, full_name:'Fixture ' + page + '-' + i, role:'citizen'
+        }));
+        return {rows, matched:26, total:26, counts:{citizen:26}, disabled:0};
+      };
+      const row = (id, name, action) => ({
+        id, actor_name:name, actor_role:'super_admin', actor_id:'super',
+        action, entity:'sos_log', created_at:'2025-01-01T12:00:00Z'
+      });
+      window.auditPages = [];
+      Repo.listAuditPage = async ({from, to, role, before}) => {
+        window.auditPages.push({from, to, role, before:before?.id});
+        if (before) return {rows:[row('older','Historic actor','fixture.target')], more:false};
+        return {rows:[row('newer','Recent actor','fixture.other')], more:true};
+      };
+    });
+    await page.evaluate(async () => {
+      await UG_APP.actions['sa-view']({view:'accounts'});
+      await UG_APP.actions['sa-export']({what:'accounts', fmt:'csv'});
+    });
+    assert.equal(await page.evaluate(() => window.exportCalls[0].length), 26);
+    await page.evaluate(() => UG_APP.actions['sa-view']({view:'activity'}));
+    await page.getByRole('button', {name:'Load older activity'}).click();
+    await page.getByText(/Historic actor/).first().waitFor();
+    await page.getByRole('textbox', {name:'Search the activity log'}).fill('fixture.target');
+    await page.evaluate(() => UG_APP.actions['sa-export']({what:'activity', fmt:'csv'}));
+    assert.deepEqual(await page.evaluate(() => window.exportCalls[1].map(row => row[1])), ['Historic actor']);
+    assert.equal(await page.evaluate(() => window.auditPages.filter(page => page.before === 'newer').length), 2);
+    await page.getByRole('button', {name:/More filters/}).click();
+    await page.getByLabel('From date').fill('2025-01-01');
+    await page.getByLabel('To date').fill('2025-01-01');
+    await page.waitForFunction(() => window.auditPages.some(entry =>
+      entry.from === '2025-01-01' && entry.to === '2025-01-01' && entry.role === 'super_admin'));
+
+  } finally { await context.close(); }
+  console.log('PASS Super Admin exports all account pages and searches and exports older matching activity.');
+}
+
+async function barangayResponderAssignment(browser, app) {
+  const {page, context} = await fixture(browser, app);
+  try {
+    await enter(page, app, 'barangay_official', 'dashboard');
+    await page.waitForFunction(() => UG_APP.S.barangays === UG_APP.S.auth.barangays);
+    await page.evaluate(() => {
+      UG_APP.S.session.barangay_id = 'local';
+      UG.DATA.dispatches = Object.fromEntries(['first', 'second'].map(id => [id, [{
+        id, report_id:id, team:'Barangay Response Team', dispatch_status:'sent', instructions:`Dispatch ${id}`
+      }]]));
+      const roster = [];
+      window.responderAssignments = [];
+      Repo.listResponders = async () => [...roster];
+      Repo.client = () => ({from: () => ({insert: fields => ({select: () => ({single: async () => {
+        const data = {...fields, id:'responder', active:true, status:'available'};
+        roster.push(data);
+        return {data};
+      }})})})});
+      Repo.assignResponder = async (report, responder) => {
+        window.responderAssignments.push({report, responder});
+        roster[0].status = 'on_duty';
+      };
+    });
+    await page.locator('[data-act="nav"][data-route="response-team"]:visible').first().click();
+    const secondRow = page.getByRole('row').filter({hasText:'Dispatch second'});
+    await secondRow.getByText('Add a responder to the roster to assign this dispatch.').waitFor();
+    await page.getByRole('button', {name:'Add responder'}).click();
+    const dialog = page.getByRole('dialog', {name:'Add responder'});
+    await dialog.getByRole('textbox', {name:'Full name'}).fill('Local fixture responder');
+    await dialog.getByRole('button', {name:'Add responder'}).click();
+    const picker = secondRow.getByRole('combobox', {name:'Assign a responder'});
+    await picker.selectOption('responder');
+    await page.evaluate(() => UG_APP.render());
+    assert.equal(await picker.inputValue(), 'responder');
+    await secondRow.getByRole('button', {name:'Assign', exact:true}).click();
+    await page.waitForFunction(() => window.responderAssignments.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.responderAssignments), [{report:'second', responder:'responder'}]);
+    await secondRow.getByText('No responders available.').waitFor();
+  } finally { await context.close(); }
+  console.log('PASS The barangay Response Team can register a responder and assign them from the selected dispatch row.');
+}
+
 module.exports = async function verifyRoleAudits(browser, app) {
   await dispatchFailure(browser, app);
   await dispatchActiveControls(browser, app);
+  await Promise.all([false, true].map(mobile => dispatchCoordination(browser, app, mobile)));
+  await sharedSosResolution(browser, app);
   await advisoryDelivery(browser, app);
   await photoAndDialogs(browser, app);
   await productionAuth(browser, app);
@@ -703,5 +918,8 @@ module.exports = async function verifyRoleAudits(browser, app) {
   await escortAndEquipmentHistory(browser, app);
   await reliefAuditFollowup(browser, app);
   await reliefDocumentPreviews(browser, app);
+  await barangayResponderAssignment(browser, app);
+  await historicalSos(browser, app);
+  await fullAdminExports(browser, app);
   await roleSweep(browser, app);
 };

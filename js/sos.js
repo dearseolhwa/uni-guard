@@ -329,9 +329,18 @@ const UG_SOS = (function () {
     all.forEach((x) => { n[stat(x)]++; });
     const f = st.sosFilter || 'all';
     const q = String(st.sosSearch || '').trim().toLowerCase();
-    const rows = all
+    const archive = f === 'resolved' && st.sosArchive?.owner === st.session ? st.sosArchive : null;
+    const recentRows = all
       .filter((x) => f === 'all' || stat(x) === f)
       .filter((x) => !q || [x.profile_name, x.profile_phone, x.barangay, kindLabel(x.kind)].some((v) => String(v || '').toLowerCase().indexOf(q) >= 0));
+    const rows = archive?.loaded ? archive.rows.slice() : recentRows;
+    if (archive?.rows.length && !q) {
+      const ids = new Set(rows.map((entry) => entry.id));
+      const oldest = rows[rows.length - 1];
+      for (const entry of recentRows) {
+        if (!ids.has(entry.id) && (!archive.more || Date.parse(entry.created_at) > Date.parse(oldest.created_at))) rows.push(entry);
+      }
+    }
     const TABS = [['all', 'All'], ['sent', 'New'], ['acknowledged', 'Acknowledged'], ['resolved', 'Resolved']];
     /* nothing loaded because the server cannot be reached: say so, not "no SOS" */
     const offlineNow = typeof Repo !== 'undefined' && Repo.state && (Repo.state.source !== 'supabase' || (typeof navigator !== 'undefined' && navigator.onLine === false));
@@ -341,7 +350,7 @@ const UG_SOS = (function () {
     return '<div class="ug-col" style="gap:18px">' +
       head('SOS Log', (st.session && st.session.role === 'barangay_official'
           ? 'Every one-tap SOS from a resident of your barangay, newest first.'
-          : 'Every one-tap SOS received from a citizen, newest first.') + ' Tap a row for the full record and the response actions.',
+          : 'Every one-tap SOS received from a citizen, newest first.') + ' Tap a row for details. Choose Resolved for older records.',
         '<span class="ug-chip is-on">' + all.length + ' events</span>') +
       (typeof Repo !== 'undefined' && Repo.state.sosInboxIncomplete
         ? '<p role="status">Some SOS records or acknowledgement actions are unavailable. <button type="button"' + A('refresh-data') + '>Retry</button></p>' : '') +
@@ -359,6 +368,8 @@ const UG_SOS = (function () {
           '<input data-field="rw.sosSearch" value="' + esc(st.sosSearch || '') + '" placeholder="Search SOS" aria-label="Search SOS by name, number or barangay">' +
           (st.sosSearch ? '<button' + A('sos-search-clear') + ' aria-label="Clear search">' + I('x', 11) + '</button>' : '') + '</span>' +
       '</div>' +
+      (archive?.loading ? '<p role="status">Loading resolved SOS records…</p>' : '') +
+      (archive?.error ? '<p role="status">' + esc(archive.error) + ' <button type="button"' + A('sos-archive-older') + '>Retry</button></p>' : '') +
       /* the list: newest first; each row says what kind, who, where, how long,
          who answered it, and offers Call / Acknowledge without opening it */
       /* the list, after a social notification feed: "New" (waiting for an
@@ -404,13 +415,15 @@ const UG_SOS = (function () {
         '<div class="ug-empty"><span class="e-ico">' + I(all.length ? 'search' : 'alert', 20) + '</span>' +
         '<div style="font-size:13px;font-weight:600;color:var(--ug-ink-2)">' + (all.length ? 'No SOS matches this filter' : offlineNow ? 'Can\'t reach the server' : 'No SOS events yet') + '</div>' +
         '<div class="ug-dim" style="font-size:11px">' + (all.length ? 'Try another status or clear the search.' : offlineNow ? 'Check your connection. SOS events load again as soon as you are back online.' : 'When a citizen sends one, it appears here in real time.') + '</div></div>') + '</div></div>' +
+      (archive?.more && !archive.error ? '<button type="button" class="ug-btn"' + A('sos-archive-older') +
+        (archive.loading ? ' disabled' : '') + '>Load older resolved SOS</button>' : '') +
     '</div>';
   }
 
   /* the SOS detail modal: sender, contact, time, status, map location and the
      acknowledge / resolve actions, scoped per barangay by migration 029. */
-  function sosDetailModal(st, id) {
-    const s = (UG.DATA.sosLog || []).find((x) => x.id === id);
+  function sosDetailModal(st, id, record) {
+    const s = record || (UG.DATA.sosLog || []).find((x) => x.id === id);
     if (!s) return;
     const KIND = {
       medical: ['Medical emergency', 'plus', ['Ambulance', 'Barangay Response Team']],
@@ -510,6 +523,7 @@ const UG_SOS = (function () {
       },
       onMount: (wrap) => {
         wrap.classList.add('sd-modal');
+        wrap.dataset.sosDetail = s.id;
         /* the teams actually on the report, once loaded */
         if (s.report_id && typeof Repo !== 'undefined' && Repo.loadDispatches) {
           Repo.loadDispatches(s.report_id).then((rows) => {
@@ -545,6 +559,27 @@ const UG_SOS = (function () {
     });
   }
 
+  function syncOpenDetails(rows) {
+    const detail = document.querySelector('.sd-modal[data-sos-detail]');
+    if (!detail) return;
+    const sos = (rows || []).find(row => row.id === detail.dataset.sosDetail && row.status === 'resolved' && !row.expired);
+    if (!sos || detail.dataset.sosResolved === '1') return;
+    detail.dataset.sosResolved = '1';
+    const state = detail.querySelector('.sd-state');
+    if (state) {
+      state.classList.remove('is-sent', 'is-acknowledged');
+      state.classList.add('is-resolved');
+      state.textContent = 'Resolved';
+    }
+    const hint = detail.querySelector('.sd-statehint');
+    if (hint) hint.textContent = sos.resolved_by_name ? 'Closed by ' + sos.resolved_by_name + '.' : 'This emergency has been closed.';
+    const actions = detail.querySelectorAll('[data-act="sos-ack"], [data-act="sos-resolve"], [data-act="sos-link-report"]');
+    actions.forEach(button => {
+      if (document.activeElement === button) detail.querySelector('[data-modal-close]')?.focus();
+      button.remove();
+    });
+  }
+
   function head(title, sub, actions) {
     return '<div class="ug-rowf ug-between ug-wrap ug-phead" style="gap:14px;align-items:flex-end">' +
       '<div><h2 style="font-size:20px">' + esc(title) + '</h2>' +
@@ -552,5 +587,5 @@ const UG_SOS = (function () {
       '<div class="ug-rowf ug-gap8" style="gap:8px">' + (actions || '') + '</div></div>';
   }
 
-  return { kindLabel, floatingButton, mSos, dSos, sosDetailModal, activeStrip, toggleDock, tracking, head };
+  return { kindLabel, floatingButton, mSos, dSos, sosDetailModal, syncOpenDetails, activeStrip, toggleDock, tracking, head };
 })();
