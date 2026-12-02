@@ -23,8 +23,11 @@ Deno.serve(async (request) => {
     publicKey: vapidPublic, privateKey: vapidPrivate
   } : undefined;
 
-  const { data, error } = await admin.rpc('claim_emergency_delivery');
-  if (error) return Response.json({ error: 'Queue claim failed' }, { status: 500 });
+  // The database claims 20 deliveries per batch. Drain successive batches in
+  // one worker invocation so a single SOS can alert its barangay, LDRRMO and
+  // the assigned BFP/PNP/Rescue/Ambulance teams without a cron-sized delay.
+  const MAX_BATCHES = 20;
+  const RUN_BUDGET_MS = 40_000;
 
   async function deliver(job: Job): Promise<Outcome> {
     const { data: profile, error } = await admin.from('profiles')
@@ -153,16 +156,28 @@ Deno.serve(async (request) => {
     return { outcome: retry ? 'retry' : 'failed', reason: 'No push or SMS provider accepted the alert' };
   }
 
-  const results = await Promise.allSettled(((data || []) as Job[]).map(async (job) => {
-    let result: Outcome;
-    try { result = await deliver(job); }
-    catch { result = { outcome: 'retry', reason: 'Delivery attempt interrupted' }; }
-    const { error } = await admin.rpc('finish_emergency_delivery', {
-      p_id: job.id, p_lease: job.lease_id, p_outcome: result.outcome,
-      p_channel: result.channel || null, p_reason: result.reason || null
-    });
-    if (error) throw error;
-  }));
-  const writeFailures = results.filter((result) => result.status === 'rejected').length;
-  return Response.json({ claimed: results.length, writeFailures }, { status: writeFailures ? 500 : 200 });
+  let claimed = 0;
+  let writeFailures = 0;
+  const started = Date.now();
+  for (let batch = 0; batch < MAX_BATCHES; batch++) {
+    if (batch > 0 && Date.now() - started >= RUN_BUDGET_MS) break;
+    const { data, error } = await admin.rpc('claim_emergency_delivery');
+    if (error) return Response.json({ error: 'Queue claim failed', claimed, writeFailures }, { status: 500 });
+    const jobs = (data || []) as Job[];
+    if (!jobs.length) break;
+    claimed += jobs.length;
+    // Dispatch these recipients concurrently, then claim any remaining ones.
+    const results = await Promise.allSettled(jobs.map(async (job) => {
+      let result: Outcome;
+      try { result = await deliver(job); }
+      catch { result = { outcome: 'retry', reason: 'Delivery attempt interrupted' }; }
+      const { error } = await admin.rpc('finish_emergency_delivery', {
+        p_id: job.id, p_lease: job.lease_id, p_outcome: result.outcome,
+        p_channel: result.channel || null, p_reason: result.reason || null
+      });
+      if (error) throw error;
+    }));
+    writeFailures += results.filter((result) => result.status === 'rejected').length;
+  }
+  return Response.json({ claimed, writeFailures }, { status: writeFailures ? 500 : 200 });
 });
